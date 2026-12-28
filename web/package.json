@@ -4,7 +4,7 @@
    "description": "Source-first document and data design system: semantic sidenotes, native MathML, honest charts, responsive and print layouts, a normative Markdown contract, and an Obsidian edition.",
    "scripts": {
       "build": "bundle exec rake build",
-      "build:plugin": "bundle exec rake obsidian/plugin/main.js"
+      "build:plugin": "bundle exec rake ../obsidian/plugin/main.js"
    },
    "license": "MIT",
    "style": "tuf-tuf-tufte-3000.css",
@@ -37,12 +37,11 @@
       "SKILL.md",
       "CONTRACT.md",
       "DESIGN.md",
-      "README.md",
+      "LICENSE",
       "SPECIMEN.md",
       "SPECIMEN.html",
       "tuf-tuf-tufte-3000.gemspec",
       "lib/",
-      "obsidian/",
       "assets/",
       "colors.md",
       "THIRD-PARTY.md",

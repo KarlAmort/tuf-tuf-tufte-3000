@@ -11,7 +11,7 @@ nav = {Source = "SPECIMEN.md", Contract = "CONTRACT.md", Design = "DESIGN.md"}
 
 One stylesheet, one Markdown dialect and one transformer. Prose, numbers, images and annotation share a page; qualifications sit beside the claim; the document is complete without JavaScript.
 
-This file is the manual and the specimen of the web edition: [`SPECIMEN.html`](SPECIMEN.html) is generated from it, and every construct below is live there. The [README](README.md) says why, and [`obsidian/README.md`](obsidian/README.md) covers Obsidian.
+This file is the manual and the specimen of the web edition: [`SPECIMEN.html`](SPECIMEN.html) is generated from it, and every construct below is live there. The [README](../README.md) says why, and [`obsidian/README.md`](../obsidian/README.md) covers Obsidian.
 
 Set up
 ------
@@ -47,23 +47,24 @@ The module adds a `?` help panel to every page. `/` focuses search and Escape cl
 What is where
 -------------
 
-| path                              | contents                                 |
-|-----------------------------------|------------------------------------------|
-| [`CONTRACT.md`](CONTRACT.md)      | the dialect and its exact HTML           |
-| [`DESIGN.md`](DESIGN.md)          | why it looks and behaves this way        |
-| [`colors.md`](colors.md)          | chart palettes and how to choose one     |
-| [`transform`](transform)          | Markdown to HTML                         |
-| `lib/`                            | the Ruby gem over `transform`, and       |
-|                                   | Terminal                                 |
-| `crystal/`                        | the Markdown runner: checks, format,     |
-|                                   | rules                                    |
-| `tuf-tuf-tufte-3000.css`, `.js`   | the page, and its optional enhancements  |
-| `render.js`                       | charts and diagrams, for web and         |
-|                                   | Obsidian                                 |
-| `editions/`                       | print page geometries                    |
-| `fonts/`, `discofont-3000/`       | EB Garamond, and the house mono          |
-| [`obsidian/`](obsidian/README.md) | theme, plugin and installer              |
-| `shortcuts/`                      | the default key bindings                 |
+| path                                 | contents                              |
+|--------------------------------------|---------------------------------------|
+| [`CONTRACT.md`](CONTRACT.md)         | the dialect and its exact HTML        |
+| [`DESIGN.md`](DESIGN.md)             | why it looks and behaves this way     |
+| [`colors.md`](colors.md)             | chart palettes and how to choose one  |
+| [`transform`](transform)             | Markdown to HTML                      |
+| `lib/`                               | the Ruby gem over `transform`, and    |
+|                                      | Terminal                              |
+| `../crystal/`                        | the Markdown runner: checks, format,  |
+|                                      | rules                                 |
+| `tuf-tuf-tufte-3000.css`, `.js`      | the page, and its optional            |
+|                                      | enhancements                          |
+| `render.js`                          | charts and diagrams, for web and      |
+|                                      | Obsidian                              |
+| `editions/`                          | print page geometries                 |
+| `fonts/`, `discofont-3000/`          | EB Garamond, and the house mono       |
+| [`obsidian/`](../obsidian/README.md) | theme, plugin and installer           |
+| `shortcuts/`                         | the default key bindings              |
 
 The rest of this page is the specimen.
 
@@ -444,7 +445,7 @@ Obsidian
 
 ```console caption="Install the vault edition"
 bundle exec rake build
-ruby obsidian/install /path/to/vault
+ruby ../obsidian/install /path/to/vault
 ```
 
-The theme and plugin render the same dialect in reading view and live preview, and `/` writes every element of it. They write a film, a post or a place into a note when you type its address, and otherwise leave the note alone. What they ask of which host is listed in [`obsidian/README.md`](obsidian/README.md).
+The theme and plugin render the same dialect in reading view and live preview, and `/` writes every element of it. They write a film, a post or a place into a note when you type its address, and otherwise leave the note alone. What they ask of which host is listed in [`obsidian/README.md`](../obsidian/README.md).

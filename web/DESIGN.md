@@ -312,7 +312,7 @@ The rule this table encodes: **the app's UI budget is the system's component lis
 
 **R.** In an editor the author reads the source all day and the rendering now and then. Switching between them must not move the reader to another page.
 
-**D ✓.** Each mark of the source has one drawn counterpart, in the same place and of the same extent: `====` a double rule as long as the headline, `>` a hairline in the first column, `|---|` the hairline under the head, a fence the rules above and below its figure. Weight, slant, ink and rules may differ between the views; face, size and column may not. An element without a mark of its own, such as a sidenote, takes no width in the line. The Obsidian edition implements this in the mono; its table is in [obsidian/README.md](obsidian/README.md).
+**D ✓.** Each mark of the source has one drawn counterpart, in the same place and of the same extent: `====` a double rule as long as the headline, `>` a hairline in the first column, `|---|` the hairline under the head, a fence the rules above and below its figure. Weight, slant, ink and rules may differ between the views; face, size and column may not. An element without a mark of its own, such as a sidenote, takes no width in the line. The Obsidian edition implements this in the mono; its table is in [obsidian/README.md](../obsidian/README.md).
 
 Appendix — measurement protocol
 -------------------------------

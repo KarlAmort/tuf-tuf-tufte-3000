@@ -77,7 +77,7 @@ const measure = book => {
 };
 
 (async () => {
-   const specimen = execFileSync("bundle", ["exec", "ruby", "transform", process.env.SPECIMEN || "obsidian/specimen.md"], { cwd: root });
+   const specimen = execFileSync("bundle", ["exec", "ruby", "transform", process.env.SPECIMEN || "../obsidian/specimen.md"], { cwd: root });
    const server = createServer(async (request, response) => {
       const path = normalize(decodeURIComponent(new URL(request.url, "http://localhost").pathname));
       const body = path === "/specimen.html" ? specimen : await readFile(join(root, path)).catch(() => null);

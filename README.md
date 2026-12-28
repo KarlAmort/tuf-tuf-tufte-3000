@@ -17,7 +17,7 @@ drawing gives six measures on one sheet. (->Size, two of place, direction,
 date and temperature.)
 ```
 
-![The same words as a note in Obsidian, typed on the left and drawn on the right](assets/obsidian.png)
+![The same words as a note in Obsidian, typed on the left and drawn on the right](web/assets/obsidian.png)
 
 There are five marks. The rest is Markdown:
 
@@ -60,9 +60,9 @@ Not the cream paper and not the Bembo. Those are the souvenir shop. The books ar
 - **Words, numbers and pictures are one stream.** A chart is a few lines of JSON under its caption, and its table is always there to be read. Ask for a pie and you get sorted bars.
 - **The smallest effective difference.** Hairlines, not boxes. Weight, slant and space before colour.
 - **Same data, same place, whoever looks.** The source is laid out like the page. Three spaces are the indent of the epigraph in both, and a table lines up in both. Films, posts and maps are kept in the note as text, so git has them when the platform does not.
-- **Measure it.** The gutter between text and margin is 10.9 mm and the margin 50.5 mm, as in *The Visual Display*, p. 97. A note sits on the baseline of the line it belongs to. `script/measure` checks both.
+- **Measure it.** The gutter between text and margin is 10.9 mm and the margin 50.5 mm, as in *The Visual Display*, p. 97. A note sits on the baseline of the line it belongs to. `web/script/measure` checks both.
 
-Why each decision fell as it did, with the page numbers in Tufte, is in [`DESIGN.md`](DESIGN.md). [`CONTRACT.md`](CONTRACT.md) is the exact syntax.
+Why each decision fell as it did, with the page numbers in Tufte, is in [`DESIGN.md`](web/DESIGN.md). [`CONTRACT.md`](web/CONTRACT.md) is the exact syntax.
 
 Obsidian
 --------
@@ -116,9 +116,9 @@ The checker
 One dialect, no options, and a program that insists on it. `--check` reports, `--fix` corrects, and a second `--fix` changes nothing.
 
 ```console
-bash script/markdown-install
-./markdown --check --scope owned notes/
-./markdown --fix --scope owned notes/
+bash web/script/markdown-install
+web/markdown --check --scope owned notes/
+web/markdown --fix --scope owned notes/
 ```
 
 It is written in Crystal and reads about **600,000 words per second**: *War and Peace* in under a second, on a single fiber.
@@ -129,11 +129,11 @@ It is written in Crystal and reads about **600,000 words per second**: *War and 
 | native, 1 fiber           |   301 |   – |
 | WebAssembly, 1 thread     | 84–130 | 37–79 |
 
-Fibers, not threads and not processes: Crystal spreads them over the cores. Forty work too (`--jobs 40`), and are slower than eight. We measured. (->5.1 million words of novels and marked-up notes, median of five runs, AMD EPYC with 8 cores. WebAssembly ran on part of them, its range is from marked-up notes to plain prose. `script/benchmark` runs a small version on this repository.)
+Fibers, not threads and not processes: Crystal spreads them over the cores. Forty work too (`--jobs 40`), and are slower than eight. We measured. (->5.1 million words of novels and marked-up notes, median of five runs, AMD EPYC with 8 cores. WebAssembly ran on part of them, its range is from marked-up notes to plain prose. `web/script/benchmark` runs a small version on this repository.)
 
 And because browsers have eaten the world, the same Crystal program is compiled to WebAssembly and sits inside the Obsidian plugin. It says and writes exactly what the native one does, which a test insists on. It is not as fast; it takes a few milliseconds for a note once it has started, and it runs on an iPad, where nothing native may.
 
-`script/markdown-install` builds the native program on Linux and needs Crystal 1.21, SQLite and Hunspell 1.7. Everybody else has the one in the plugin.
+`web/script/markdown-install` builds the native program on Linux and needs Crystal 1.21, SQLite and Hunspell 1.7. Everybody else has the one in the plugin.
 
 The web edition
 ---------------
@@ -141,13 +141,14 @@ The web edition
 The same Markdown becomes a web page, a printed page or terminal text. The page is complete without JavaScript and asks nothing of third parties before a click.
 
 ```console
+cd web
 bundle install && npm install && bash script/markdown-install
 ruby transform page.md > page.html
 ```
 
-[`SPECIMEN.md`](SPECIMEN.md) is its manual, with every chart, diagram, table and form at work. This part is, admittedly, a bit too much.
+[`SPECIMEN.md`](web/SPECIMEN.md) is its manual, with every chart, diagram, table and form at work. This part is, admittedly, a bit too much.
 
 Thanks
 ------
 
-To Edward Tufte for the books; to [Tufte CSS](https://github.com/edwardtufte/tufte-css) and [hugo-tufte](https://github.com/loikein/hugo-tufte), who went first. Code is under the MIT licence; what is not ours is listed in [`THIRD-PARTY.md`](THIRD-PARTY.md).
+To Edward Tufte for the books; to [Tufte CSS](https://github.com/edwardtufte/tufte-css) and [hugo-tufte](https://github.com/loikein/hugo-tufte), who went first. Code is under the MIT licence; what is not ours is listed in [`THIRD-PARTY.md`](web/THIRD-PARTY.md).

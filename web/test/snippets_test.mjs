@@ -7,7 +7,7 @@ import { join } from "node:path";
 const root = new URL("..", import.meta.url).pathname;
 const directory = mkdtempSync(join(tmpdir(), "tuf-snippets-"));
 const bundle = join(directory, "snippets.mjs");
-execFileSync(join(root, "node_modules/.bin/esbuild"), [join(root, "obsidian/snippets.js"), "--bundle", "--format=esm", "--loader:.md=text", `--outfile=${bundle}`], { stdio: "pipe" });
+execFileSync(join(root, "node_modules/.bin/esbuild"), [join(root, "../obsidian/snippets.js"), "--bundle", "--format=esm", "--loader:.md=text", `--outfile=${bundle}`], { stdio: "pipe", env: { ...process.env, NODE_PATH: join(root, "node_modules") } });
 const { SNIPPETS, film, letters, post, search } = await import(bundle);
 rmSync(directory, { recursive: true });
 

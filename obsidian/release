@@ -13,7 +13,7 @@ require "json"
 require "tmpdir"
 
 NAME = "tuf-tuf-tufte-3000"
-ROOT = File.expand_path("..", __dir__)
+ROOT = File.expand_path("../web", __dir__)
 FILES = %w[main.js manifest.json styles.css].map { |name| "plugins/#{NAME}/#{name}" } + %w[manifest.json theme.css].map { |name| "themes/#{NAME}/#{name}" }
 
 target = File.expand_path(ARGV[0] || abort("usage: release DIRECTORY"))

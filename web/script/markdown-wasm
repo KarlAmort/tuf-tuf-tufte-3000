@@ -61,18 +61,18 @@ puts "static const int widths[][3] = {"
 puts "};"
 CR
 crystal run widths.cr > widths.h
-"$clang" "${flags[@]}" -c -I. "$root/crystal/wasm.c" -o host.o
+"$clang" "${flags[@]}" -c -I. "$root/../crystal/wasm.c" -o host.o
 
 # Execution contexts have no event loop on WASI: without_mt. Every note gets a fresh memory: gc_none.
 crystal build --release --no-debug --cross-compile --target wasm32-wasi -Dwithout_mt -Dwithout_main -Dwithout_iconv -Dgc_none \
-   --emit llvm-bc "$root/crystal/src/wasm.cr" -o markdown > /dev/null
+   --emit llvm-bc "$root/../crystal/src/wasm.cr" -o markdown > /dev/null
 rm -f markdown.wasm markdown.o
 "$clang" "${flags[@]}" -Wno-override-module -mllvm -enable-emscripten-cxx-exceptions -c markdown.bc -o markdown.o
 
 "$clang" --target=wasm32-wasip1 -nostartfiles -Wl,--no-entry,--gc-sections,--strip-all,--allow-undefined,--stack-first,-z,stack-size=1048576 \
    -Wl,--export=tuf_start,--export=tuf_run,--export=tuf_thrown,--export=setThrew,--export=malloc,--export=__stack_pointer,--export-table *.o -o linked.wasm
 "$cache/binaryen-133/bin/wasm-opt" -Oz --enable-bulk-memory --enable-sign-ext --enable-nontrapping-float-to-int --enable-mutable-globals --enable-multivalue --enable-reference-types --strip-debug --strip-producers --strip-target-features linked.wasm -o checker.wasm
-node - "$root/obsidian/checker.data.js" <<'JS'
+node - "$root/../obsidian/checker.data.js" <<'JS'
 const { readFileSync, writeFileSync } = require("node:fs");
 const { gzipSync } = require("node:zlib");
 const wasm = readFileSync("checker.wasm");

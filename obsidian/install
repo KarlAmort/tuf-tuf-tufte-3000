@@ -19,7 +19,7 @@
 require "fileutils"
 require "json"
 
-SRC = File.expand_path("..", __dir__)
+SRC = File.expand_path("../web", __dir__)
 HERE = __dir__
 NAME = "tuf-tuf-tufte-3000"
 # The terminal is optional: the address of your gateway and its token, one line each.

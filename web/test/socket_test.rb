@@ -13,7 +13,7 @@ class SocketTest < Minitest::Test
          bundle = File.join(directory, "socket.cjs")
          _output, error, status = Open3.capture3(
             ROOT.join("node_modules/.bin/esbuild").to_s,
-            ROOT.join("obsidian/socket.js").to_s,
+            ROOT.join("../obsidian/socket.js").to_s,
             "--bundle",
             "--platform=node",
             "--format=cjs",

@@ -11,7 +11,7 @@ class PackageTest < Minitest::Test
    VERSION = "3002.0"
    PACKAGE_VERSION = "#{VERSION}.0"
    MARKDOWN = %w[
-      CONTRACT.md DESIGN.md README.md SPECIMEN.md SKILL.md THIRD-PARTY.md colors.md obsidian/README.md discofont-3000/README.md
+      CONTRACT.md DESIGN.md ../README.md SPECIMEN.md SKILL.md THIRD-PARTY.md colors.md ../obsidian/README.md discofont-3000/README.md
    ].freeze
 
    def json(path)
@@ -25,7 +25,8 @@ class PackageTest < Minitest::Test
    def assert_resolves(source, uri)
       path = CGI.unescapeHTML(uri).split(/[#?]/, 2).first
       target = source.dirname.join(path).cleanpath
-      assert target.to_s == ROOT.to_s || target.to_s.start_with?("#{ROOT}/"), "#{source.relative_path_from(ROOT)} escapes the project through #{path}"
+      tree = ROOT.join("..").to_s # the web edition links to README.md and obsidian/ beside it
+      assert target.to_s.start_with?("#{tree}/"), "#{source.relative_path_from(ROOT)} escapes the project through #{path}"
       assert target.exist?, "#{source.relative_path_from(ROOT)} links to missing #{path}"
    end
 
@@ -35,8 +36,8 @@ class PackageTest < Minitest::Test
       assert_equal PACKAGE_VERSION, package.fetch("version")
       assert_equal PACKAGE_VERSION, json("package-lock.json").fetch("version")
       assert_equal PACKAGE_VERSION, json("package-lock.json").dig("packages", "", "version")
-      assert_equal PACKAGE_VERSION, json("obsidian/manifest.json").fetch("version")
-      assert_equal PACKAGE_VERSION, json("obsidian/plugin/manifest.json").fetch("version")
+      assert_equal PACKAGE_VERSION, json("../obsidian/manifest.json").fetch("version")
+      assert_equal PACKAGE_VERSION, json("../obsidian/plugin/manifest.json").fetch("version")
       assert_equal "https://github.com/KarlAmort/tuf-tuf-tufte-3000.git", package.dig("repository", "url")
    end
 
@@ -116,8 +117,8 @@ class PackageTest < Minitest::Test
       contract = ROOT.join("CONTRACT.md").read
       transform = ROOT.join("transform").read
       css = ROOT.join("tuf-tuf-tufte-3000.css").read
-      obsidian = ROOT.join("obsidian/markdown.js").read + ROOT.join("obsidian/marks.js").read
-      bridge = ROOT.join("obsidian/obsidian.css").read
+      obsidian = ROOT.join("../obsidian/markdown.js").read + ROOT.join("../obsidian/marks.js").read
+      bridge = ROOT.join("../obsidian/obsidian.css").read
       specimen = ROOT.join("SPECIMEN.md").read
 
       {
@@ -142,7 +143,7 @@ class PackageTest < Minitest::Test
       assert_equal "⌘N", choices.fetch("new")
       assert_equal "⌘S", choices.fetch("save")
       assert_includes transform, "shortcuts/choices.json"
-      assert_includes obsidian, "../shortcuts/choices.json"
+      assert_includes obsidian, "../web/shortcuts/choices.json"
       assert_includes obsidian, "aria-keyshortcuts"
       assert_includes obsidian, "button.click()"
    end

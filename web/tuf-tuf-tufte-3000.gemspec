@@ -25,7 +25,6 @@ Gem::Specification.new do |spec|
       "LICENSE",
       "THIRD-PARTY.md",
       "licenses/*",
-      "README.md",
       "SPECIMEN.md",
       "styles/**/*",
       "editions/**/*",

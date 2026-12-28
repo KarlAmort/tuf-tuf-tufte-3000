@@ -50,7 +50,7 @@
             <p>One stylesheet, one Markdown dialect and one transformer. Prose, numbers, images and annotation share a page; qualifications sit beside the claim; the document is complete without JavaScript.</p>
 
             <p>
-               This file is the manual and the specimen of the web edition: <a href="SPECIMEN.html"><code>SPECIMEN.html</code></a> is generated from it, and every construct below is live there. The <a href="README.md">README</a> says why, and <a href="obsidian/README.md"><code>obsidian/README.md</code></a> covers Obsidian.
+               This file is the manual and the specimen of the web edition: <a href="SPECIMEN.html"><code>SPECIMEN.html</code></a> is generated from it, and every construct below is live there. The <a href="../README.md">README</a> says why, and <a href="../obsidian/README.md"><code>obsidian/README.md</code></a> covers Obsidian.
             </p>
 
             <h2 id="set-up">Set up</h2>
@@ -125,7 +125,7 @@ bundle exec rake test</code></pre>
                         <td data-label="contents">the Ruby gem over <code>transform</code>, and Terminal</td>
                      </tr>
                      <tr>
-                        <td data-label="path"><code>crystal/</code></td>
+                        <td data-label="path"><code>../crystal/</code></td>
                         <td data-label="contents">the Markdown runner: checks, format, rules</td>
                      </tr>
                      <tr>
@@ -146,7 +146,7 @@ bundle exec rake test</code></pre>
                      </tr>
                      <tr>
                         <td data-label="path">
-                           <a href="obsidian/README.md"><code>obsidian/</code></a>
+                           <a href="../obsidian/README.md"><code>obsidian/</code></a>
                         </td>
                         <td data-label="contents">theme, plugin and installer</td>
                      </tr>
@@ -1371,12 +1371,12 @@ end</code></pre>
 
             <figure class="code">
                <pre><code class="language-console">bundle exec rake build
-ruby obsidian/install /path/to/vault</code></pre>
+ruby ../obsidian/install /path/to/vault</code></pre>
                <figcaption>Install the vault edition</figcaption>
             </figure>
 
             <p>
-               The theme and plugin render the same dialect in reading view and live preview, and <code>/</code> writes every element of it. They write a film, a post or a place into a note when you type its address, and otherwise leave the note alone. What they ask of which host is listed in <a href="obsidian/README.md"><code>obsidian/README.md</code></a
+               The theme and plugin render the same dialect in reading view and live preview, and <code>/</code> writes every element of it. They write a film, a post or a place into a note when you type its address, and otherwise leave the note alone. What they ask of which host is listed in <a href="../obsidian/README.md"><code>obsidian/README.md</code></a
                >.
             </p>
             <div class="footnotes" role="doc-endnotes">

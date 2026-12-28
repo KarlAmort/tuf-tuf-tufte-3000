@@ -8,7 +8,7 @@ exec 9>"$store/install.lock"
 flock 9
 stage=$(mktemp -d "$store/.build.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
-crystal build --release "$root/crystal/src/markdown.cr" -o "$stage/markdown"
+crystal build --release "$root/../crystal/src/markdown.cr" -o "$stage/markdown"
 "$stage/markdown" --version
 chmod 755 "$stage/markdown"
 mv -f -- "$stage/markdown" "$store/markdown"

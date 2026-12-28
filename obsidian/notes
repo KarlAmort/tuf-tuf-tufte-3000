@@ -5,16 +5,16 @@ mode=--check
 if [[ ${1:-} == --fix ]]; then mode=--fix; shift; fi
 vault=${1:?usage: obsidian/notes [--fix] VAULT|REMOTE:PATH}
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
-if [[ $vault != *:* ]]; then exec "$here/markdown" "$mode" --scope owned "$vault"; fi
+if [[ $vault != *:* ]]; then exec "$here/web/markdown" "$mode" --scope owned "$vault"; fi
 
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 rclone copy "$vault" "$work/now" --filter '- .*/**' --filter '+ *.md' --filter '- *' --transfers 8
-if [[ $mode == --check ]]; then cd "$work/now"; "$here/markdown" --check --scope owned . | sed "s|^$work/now/||"; exit "${PIPESTATUS[0]}"; fi
+if [[ $mode == --check ]]; then cd "$work/now"; "$here/web/markdown" --check --scope owned . | sed "s|^$work/now/||"; exit "${PIPESTATUS[0]}"; fi
 
 cp -a "$work/now" "$work/before"
 status=0
-"$here/markdown" --fix --scope owned "$work/now" | sed "s|$work/now/||" || status=$?
+"$here/web/markdown" --fix --scope owned "$work/now" | sed "s|$work/now/||" || status=$?
 (cd "$work/now" && find . -name '*.md' -printf '%P\0') | while IFS= read -r -d '' note; do
    if ! cmp -s "$work/before/$note" "$work/now/$note"; then
       # one second newer than what was read: --update then refuses a note edited since

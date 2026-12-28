@@ -1,7 +1,7 @@
 import { MarkdownPreviewRenderer, MarkdownRenderer, TFile, arrayBufferToBase64, requestUrl } from "obsidian";
 
-import { drawAutomaton, drawPipeline, embedded, renderers, sortables, sparqls, sparqlView } from "../render.js";
-import choices from "../shortcuts/choices.json";
+import { drawAutomaton, drawPipeline, embedded, renderers, sortables, sparqls, sparqlView } from "../web/render.js";
+import choices from "../web/shortcuts/choices.json";
 import { FILM, INDENTED, LIST, PLACE, WAITING, count, marks, medium, source as postOf } from "./marks.js";
 import { DISCO, MARK } from "./mark.js";
 

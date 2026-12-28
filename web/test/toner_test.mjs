@@ -7,7 +7,7 @@ import { join } from "node:path";
 const root = new URL("..", import.meta.url).pathname;
 const directory = mkdtempSync(join(tmpdir(), "tuf-toner-"));
 const bundle = join(directory, "toner.mjs");
-execFileSync(join(root, "node_modules/.bin/esbuild"), [join(root, "obsidian/toner.js"), "--bundle", "--format=esm", `--outfile=${bundle}`], { stdio: "pipe" });
+execFileSync(join(root, "node_modules/.bin/esbuild"), [join(root, "../obsidian/toner.js"), "--bundle", "--format=esm", `--outfile=${bundle}`], { stdio: "pipe", env: { ...process.env, NODE_PATH: join(root, "node_modules") } });
 const { sheets, toner } = await import(bundle);
 rmSync(directory, { recursive: true });
 

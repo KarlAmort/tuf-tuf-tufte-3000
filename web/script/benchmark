@@ -34,7 +34,7 @@ const seconds = async (action, before = () => {}) => {
 const fresh = () => { rmSync(work, { recursive: true, force: true }); cpSync(source, work, { recursive: true }); };
 
 (async () => {
-   const names = execFileSync("git", ["ls-files", "-z", "*.md"], { cwd: root, encoding: "utf8" }).split("\0").filter(name => name && existsSync(join(root, name)));
+   const names = execFileSync("git", ["ls-files", "-z", ":/*.md"], { cwd: root, encoding: "utf8" }).split("\0").filter(name => name && existsSync(join(root, name)));
    mkdirSync(source);
    for (let copy = 1; copy <= 4; copy++) for (const name of names) writeFileSync(join(source, `${copy}-${name.replaceAll("/", "-")}`), readFileSync(join(root, name)));
    const texts = readdirSync(source).map(name => readFileSync(join(source, name), "utf8"));
@@ -52,7 +52,7 @@ const fresh = () => { rmSync(work, { recursive: true, force: true }); cpSync(sou
    }
 
    const bundle = join(directory, "checker.mjs");
-   execFileSync(join(root, "node_modules/.bin/esbuild"), [join(root, "obsidian/checker.js"), "--bundle", "--format=esm", "--platform=browser", "--target=es2022", `--outfile=${bundle}`], { stdio: "pipe" });
+   execFileSync(join(root, "node_modules/.bin/esbuild"), [join(root, "../obsidian/checker.js"), "--bundle", "--format=esm", "--platform=browser", "--target=es2022", `--outfile=${bundle}`], { stdio: "pipe", env: { ...process.env, NODE_PATH: join(root, "node_modules") } });
    const start = performance.now();
    const { check, fix } = await import(bundle);
    await check("", "empty.md");

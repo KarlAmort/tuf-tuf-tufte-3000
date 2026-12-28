@@ -5,7 +5,7 @@ markdown = 3000.0
 tuf-tuf-tufte-3000
 ==================
 
-The theme and plugin are the Obsidian edition of [tuf-tuf-tufte-3000](../README.md). The theme sets the page in one monospaced face, the plugin adds the house elements of [CONTRACT.md](../CONTRACT.md) to reading view and live preview, and `/` writes them.
+The theme and plugin are the Obsidian edition of [tuf-tuf-tufte-3000](../README.md). The theme sets the page in one monospaced face, the plugin adds the house elements of [CONTRACT.md](../web/CONTRACT.md) to reading view and live preview, and `/` writes them.
 
 Install
 -------
@@ -196,7 +196,7 @@ obsidian/notes /path/to/vault
 obsidian/notes --fix icloud:Obsidian/vault
 ```
 
-`notes` runs the native Crystal checker over every note of a folder or an `rclone` remote, and lists what `CONTRACT.md` does not allow. With `--fix` it corrects them. On a remote it uploads only the corrected notes, skips one that was edited meanwhile, and leaves the originals in `~/.local/state/obsidian-notes`. It needs a checkout, the checker built by `script/markdown-install`, and `rclone` for a remote. Inside Obsidian *check this note* and *fix this note* do the same for the open note, on the iPad too: there the checker is WebAssembly.
+`notes` runs the native Crystal checker over every note of a folder or an `rclone` remote, and lists what `CONTRACT.md` does not allow. With `--fix` it corrects them. On a remote it uploads only the corrected notes, skips one that was edited meanwhile, and leaves the originals in `~/.local/state/obsidian-notes`. It needs a checkout, the checker built by `web/script/markdown-install`, and `rclone` for a remote. Inside Obsidian *check this note* and *fix this note* do the same for the open note, on the iPad too: there the checker is WebAssembly.
 
 Control
 -------
@@ -239,7 +239,7 @@ Font
 
 The theme is drawn for `discofont-3000`, which is Berkeley Mono under a house name. That font is sold by U.S. Graphics and is neither in the zip nor in this repository. An installed copy is used; without one the page is set in the monospaced face of your system, and columns stay columns.
 
-If you own the font, [discofont-3000/README.md](../discofont-3000/README.md) says where it goes. The installer then embeds it in `theme.css`, because Obsidian loads a theme as text and never finds a font file beside it. `TUF_FONT` names another variable woff2. Do not pass such a `theme.css` on.
+If you own the font, [discofont-3000/README.md](../web/discofont-3000/README.md) says where it goes. The installer then embeds it in `theme.css`, because Obsidian loads a theme as text and never finds a font file beside it. `TUF_FONT` names another variable woff2. Do not pass such a `theme.css` on.
 
 Boundaries
 ----------
@@ -296,14 +296,14 @@ Development
 - `obsidian/socket.js` checks the terminal address and owns the binary WebSocket protocol.
 - `obsidian/terminal.js` owns Terminal Vibes leaves and xterm rendering.
 - `obsidian/control.js` owns the live control view and settings surface.
-- `obsidian/plugin/main.js` is the esbuild artefact Obsidian loads; `npm ci` and `rake build` make it anew after a change.
+- `obsidian/plugin/main.js` is the esbuild artefact Obsidian loads; in `web/`, `npm ci` and `rake build` make it anew after a change.
 - `obsidian/plugin/manifest.json` is the manifest of the plugin, `obsidian/manifest.json` that of the theme.
 - `obsidian/template.md` is ordinary vault Markdown.
 - `obsidian/install` is the idempotent vault builder.
-- `obsidian/release` makes the zip; `rake release` builds first and puts it into `pkg/`.
-- `test/obsidian_test.rb` installs a vault twice and looks into the zip; `test/snippets_test.mjs` builds every snippet, `test/toner_test.mjs` a map from one tile, `test/checker_test.mjs` compares the checker in WebAssembly with the native one.
-- `script/markdown-wasm` rebuilds `obsidian/checker.data.js` after a change under `crystal/`.
-- `script/measure` measures the specimen in millimetres in a running Chromium; the numbers are in the appendix of `DESIGN.md`.
+- `obsidian/release` makes the zip; `rake release` builds first and puts it into `web/pkg/`.
+- `web/test/obsidian_test.rb` installs a vault twice and looks into the zip; `web/test/snippets_test.mjs` builds every snippet, `web/test/toner_test.mjs` a map from one tile, `web/test/checker_test.mjs` compares the checker in WebAssembly with the native one.
+- `web/script/markdown-wasm` rebuilds `obsidian/checker.data.js` after a change under `crystal/`.
+- `web/script/measure` measures the specimen in millimetres in a running Chromium; the numbers are in the appendix of `DESIGN.md`.
 - `tufte.md` is the page of Tufte CSS in the marks of this one.
 
 Issues and pull requests belong at [github.com/KarlAmort/tuf-tuf-tufte-3000](https://github.com/KarlAmort/tuf-tuf-tufte-3000).
@@ -311,4 +311,4 @@ Issues and pull requests belong at [github.com/KarlAmort/tuf-tuf-tufte-3000](htt
 License
 -------
 
-MIT, see [LICENSE](../LICENSE). The work of others is listed in [THIRD-PARTY.md](../THIRD-PARTY.md).
+MIT, see [LICENSE](../LICENSE). The work of others is listed in [THIRD-PARTY.md](../web/THIRD-PARTY.md).

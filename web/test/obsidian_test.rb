@@ -8,7 +8,7 @@ require "tmpdir"
 
 class ObsidianTest < Minitest::Test
    ROOT = Pathname.new(__dir__).join("..").realpath
-   INSTALL = ROOT.join("obsidian/install").to_s
+   INSTALL = ROOT.join("../obsidian/install").to_s
    MARK = "🦫"
    DISCO = "🪩"
 
@@ -113,7 +113,7 @@ class ObsidianTest < Minitest::Test
          secret = Pathname.new(directory).join("token")
          secret.write("s" * 64)
          environment = { "TUF_FONT" => font.to_s, "TERMINAL_TOKEN_FILE" => secret.to_s, "TERMINAL_ENDPOINT" => "wss://private.example/" }
-         output, error, status = Open3.capture3(environment, RbConfig.ruby, ROOT.join("obsidian/release").to_s, directory)
+         output, error, status = Open3.capture3(environment, RbConfig.ruby, ROOT.join("../obsidian/release").to_s, directory)
          assert_predicate status, :success?, "#{output}\n#{error}"
          zip = Dir[File.join(directory, "*.zip")].fetch(0)
          names, = Open3.capture2("unzip", "-Z1", zip)
@@ -134,7 +134,7 @@ class ObsidianTest < Minitest::Test
    end
 
    def test_manifests_follow_the_rules_of_obsidian
-      plugin, theme = %w[obsidian/plugin/manifest.json obsidian/manifest.json].map { JSON.parse(ROOT.join(_1).read) }
+      plugin, theme = %w[../obsidian/plugin/manifest.json ../obsidian/manifest.json].map { JSON.parse(ROOT.join(_1).read) }
       [plugin, theme].each do |manifest|
          %w[name author version minAppVersion].each { |key| refute_empty manifest.fetch(key) }
          assert_match(/\A\d+\.\d+\.\d+\z/, manifest.fetch("version"))
