@@ -1,12 +1,13 @@
-tuf-tuf-tufte-3000A Tufte dialect for Markdown editing and rendering. No {{< sidenote >}}shortcodes, no compatibility mode — just parentheses that step into the margin.   Above all else show the data.
-   — Edward Tufte, *The Visual Display of Quantitative Information*
+tuf-tuf-tufte-3000
+==================
 
-IN JUNE 1812 the army crossed the Niemen with 422,000 men. (#>Minard's
-own figure.) It reached Moscow with 100,000, and 10,000 came back. The
-drawing gives six measures on one sheet. (->Size, two of place, direction,
-date and temperature.)
-Five marks. The rest is plain Markdown:you typeit is(->an aside)an aside in the margin(#>a note)a numbered note in the marginTWO WORDS opening a paragraphsmall capitalsthree leading spacesan epigraph; — Name, *Work* closes it[p. 12]page marker for a scanWhy not Hugo shortcodesthe army crossed the Niemen{{< sidenote >}}Minard's own figure.{{< /sidenote >}}
-33 characters of markup for a 20-character note. (#>...) takes 4, and withouta renderer it is still a readable parenthesis in the right place.Design rules:Qualify beside the claim. Margin notes instead of footnotes.Number only what you reference. An unreferenced aside gets no number.One stream. Charts are JSON under a caption, with the underlying tablealways readable. Ask for a pie and you get sorted bars.Smallest effective difference. Hairlines, weight, slant, and space beforecolour or boxes.Plain-text permanence. Source layout mirrors the page; embeds (tweets,YouTube, TikTok, Instagram, maps) are stored as text and ASCII so git keepsthem when platforms don't.Measured. 10.9 mm gutter, 50.5 mm margin (The Visual Display, p. 97),notes aligned to the claim's baseline. web/script/measure checks both.Rationale with Tufte page references: DESIGN.md. Exactsyntax: CONTRACT.md.ObsidianTheme + plugin for desktop, iPad, and iPhone.unzip tuf-tuf-tufte-3000-*-obsidian.zip -d /path/to/vault/.obsidian
+This repository contains a few really good decisions & a series of sentences that look so  increadibly suspect, one wonders if democracy & civilastion have already ended.
+
+A vibe-coded tufte tyle for narkdown editing and display. Strong new opinions, that also happen to be right, on the use of ‘’’{{sidebote}}markup such as this{{/sudebote}}’’’ in markdown. As it happens, only an idiot would not notice that markdown is about avoiding markup. A fascist would racognize as much, but they would not be using the actually evil standardize html markup—jusr their fun little curlys and a scull-and-crossbones as their insignia. Because they are the baddies.(->also someone involved with that decision has, in the past, said thing that are the actual motivation for parts of this characterization, Also, loo, this is a sidenote!)
+
+WORK IN PROGRESS—-EVERYTHING BELOW THIS LINE IS VIBECODED SLOP—-TRUST THE FORMAT SPEC DO NOT TRUST THE CUTSEY FUCKING RETHORICAL FLIRISHES
+
+
 Grab the zip from releases,restart Obsidian, enable the theme under Appearance and the plugin underCommunity plugins. Migrating from {{sidenote}}: copy your vault first, thenrun fix this note.Notes sit in the margin while you type./ inserts any element; ⇥ steps through fields.Paste a tweet, YouTube, TikTok, or Instagram URL on its own line to pull itstext into the note (with ASCII art for images).Type geo:Alexanderplatz 1, Berlin to embed an OpenStreetMap ASCII map.Full plugin docs and network hosts: obsidian/README.md.CheckerOne dialect, no flags for taste. --check reports, --fix rewrites, and asecond --fix is a no-op.bash web/script/markdown-install
 web/markdown --check --scope owned notes/
 web/markdown --fix --scope owned notes/
