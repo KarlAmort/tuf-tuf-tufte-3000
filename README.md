@@ -42,7 +42,7 @@ Above all else show the data.
 {{< /epigraph >}}
 ```
 
-`{{fascist}}` syntax: everything in uniform, marching in twos, every order shouted once going in and again coming out, and the sentence is what gets trampled. That is 33 characters of command for a note of 20; `(#>…)` takes 4. Tufte has a name for ink that carries no data, and a rule for it: erase it.
+Hugo made it non-markdownly -- we Allieds are fixing it. That is 33 characters of command for a note of 20; `(#>…)` takes 4. Tufte has a name for ink that carries no data, and a rule for it: erase it.
 
 So we did, and there is no compatibility mode. It is Tafte, but Needed.
 
