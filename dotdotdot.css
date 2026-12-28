@@ -1,0 +1,345 @@
+/* dotdotdot — the ... layer: what the system itself stops short of. Three groups, nothing else:
+
+     — the mono, discofont-3000 (imported below, so one link gets the family and its faces),
+     — the extra tokens: a third paper, a faint ink, named rules, two more accents,
+       glow/shade/shadow, a page width, a --step--2, and the --mag-* magazine palette,
+     — the .type-* vocabulary and the dashboard widgets (.dash, .stat, .task, .pill,
+       .notice, .metric-row, .data-card, .mosaic, .btn, .change, .dialog-demo).
+
+   Colours here mix from the system's own tokens rather than restating hex pairs,
+   so a project that repoints --paper/--ink/--accent moves this layer with it. */
+
+@import url("discofont-3000/discofont-3000.css");
+
+@layer tokens {
+   :root {
+      /* surfaces and ink the system stops short of */
+      --paper-3: color-mix(in oklab, var(--paper), var(--ink) 6%);
+      --paper-strong: var(--paper-2);
+      --ink-faint: var(--ink-mute);
+      --marker-muted: var(--ink-faint);
+
+      /* the rules, under their spoken names */
+      --line: var(--rule);
+      --line-strong: var(--rule-strong);
+      --border: var(--line);
+
+      /* two accents beside the primary, and the soft alias the widgets call for */
+      --accent-2: var(--blue);
+      --accent-3: var(--green);
+      --accent-soft: color-mix(in oklab, var(--accent), transparent 55%);
+
+      /* depth */
+      --glow: color-mix(in oklab, var(--accent), transparent 88%);
+      --shade: color-mix(in oklab, var(--ink), transparent 92%);
+      --shadow: 0 24px 70px var(--shade);
+      --panel-shadow: var(--shadow);
+
+      /* rhythm: a page wider than the measure, and one step below --step--1 */
+      --page: min(100% - 2rem, 1480px);
+
+      /* the magazine palette — aliases, so a magazine skin repoints these alone */
+      --mag-bg: var(--paper);
+      --mag-bg-soft: var(--paper-3);
+      --mag-surface: var(--paper-2);
+      --mag-ink: var(--ink);
+      --mag-muted: var(--ink-soft);
+      --mag-line: var(--line);
+      --mag-accent: var(--accent);
+      --mag-accent-soft: var(--accent-soft);
+      --mag-good: var(--green);
+      --mag-bad: var(--red);
+      --mag-shadow: var(--shadow);
+   }
+}
+
+@layer typography {
+   /* the named type scale: role first, face second — a caller writes .type-deck,
+      never a font stack. Each role resolves through the system's --font-* slots. */
+   .type-slab,
+   .type-headline {
+      font-family: var(--font-slab);
+      font-weight: 650;
+      line-height: 1.04;
+      letter-spacing: -0.012em;
+      text-wrap: balance;
+      font-optical-sizing: auto;
+   }
+
+   .type-display {
+      font-family: var(--font-display);
+      font-weight: 720;
+      line-height: 0.98;
+      letter-spacing: -0.018em;
+   }
+
+   .type-narrow {
+      font-family: var(--font-slab);
+      font-weight: 670;
+      line-height: 1;
+      letter-spacing: -0.018em;
+      font-stretch: condensed;
+   }
+
+   .type-book {
+      font-family: var(--font-serif);
+      font-size: var(--step-0);
+      line-height: 1.64;
+      font-optical-sizing: auto;
+      font-variant-numeric: oldstyle-nums proportional-nums;
+   }
+
+   .type-deck {
+      font-family: var(--font-serif);
+      font-size: var(--step-1);
+      line-height: 1.42;
+      color: var(--ink-soft);
+   }
+
+   .type-mono,
+   .type-data,
+   .type-table {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums lining-nums slashed-zero;
+   }
+
+   .type-kicker,
+   .eyebrow {
+      font-family: var(--font-mono);
+      font-size: var(--step--1);
+      color: var(--ink-faint);
+      letter-spacing: 0.08em;
+      font-variant-caps: all-small-caps;
+   }
+
+   @supports (font-variation-settings: normal) {
+      .type-display {
+         font-variation-settings: "opsz" 72;
+      }
+
+      .type-book {
+         font-variation-settings: "opsz" 17;
+      }
+   }
+}
+
+@layer components {
+   /* — the dashboard: a page of panels, each one a bordered box with no radius — */
+   .dash {
+      inline-size: var(--page);
+      margin-inline: auto;
+      padding: clamp(0.85rem, 2vi, 1.3rem);
+   }
+
+   .dash h1 {
+      font-family: var(--font-display);
+      font-weight: 680;
+      letter-spacing: -0.018em;
+   }
+
+   .task,
+   .stat,
+   .notice,
+   .data-card,
+   .dialog-demo {
+      background: color-mix(in oklab, var(--paper-2), transparent 8%);
+      border: var(--hairline) solid var(--line);
+      border-radius: 0;
+      box-shadow: none;
+   }
+
+   /* — the pill: one word of state, always beside the word it qualifies — */
+   .pill {
+      display: inline-flex;
+      align-items: center;
+      border: var(--hairline) solid var(--line);
+      border-radius: 999px;
+      padding: 0.08rem 0.45rem;
+      background: var(--wash);
+      color: var(--ink-soft);
+      font-family: var(--font-mono);
+      font-size: var(--step--2);
+      letter-spacing: 0.04em;
+   }
+
+   .pill.run {
+      color: var(--ok);
+      border-color: color-mix(in oklab, var(--ok), transparent 55%);
+   }
+
+   .pill.fail {
+      color: var(--bad);
+      border-color: color-mix(in oklab, var(--bad), transparent 55%);
+   }
+
+   /* — the metric row: label, bar, number. The number is last and right-aligned — */
+   .metric-row {
+      display: grid;
+      grid-template-columns: 6rem minmax(0, 1fr) 3.5rem;
+      gap: 0.7rem;
+      align-items: center;
+      margin-block: 0.65rem;
+      font-family: var(--font-mono);
+      font-size: var(--step--1);
+   }
+
+   .metric-row meter,
+   .metric-row progress {
+      inline-size: 100%;
+      accent-color: var(--accent);
+   }
+
+   /* — a wide table that scrolls inside its own box, never the page — */
+   .data-card {
+      overflow-x: auto;
+   }
+
+   .data-card table {
+      min-inline-size: 42rem;
+   }
+
+   /* — the mosaic: a dense image grid; .wide/.tall/.large claim more cells — */
+   .mosaic {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+      grid-auto-rows: 6.2rem;
+      grid-auto-flow: dense;
+      gap: 0.65rem;
+   }
+
+   .mosaic figure {
+      position: relative;
+      margin: 0;
+      min-block-size: 0;
+      overflow: hidden;
+      border: var(--hairline) solid var(--line);
+      background: var(--paper-3);
+   }
+
+   .mosaic img {
+      inline-size: 100%;
+      block-size: 100%;
+      object-fit: cover;
+      display: block;
+      filter: saturate(0.82) contrast(1.04);
+   }
+
+   .mosaic figcaption {
+      position: absolute;
+      inset-inline: 0;
+      inset-block-end: 0;
+      padding: 0.35rem 0.45rem;
+      background: color-mix(in oklab, var(--ink), transparent 18%);
+      color: var(--paper-2);
+      font-family: var(--font-mono);
+      font-size: var(--step--2);
+      letter-spacing: 0.06em;
+      font-variant-caps: all-small-caps;
+   }
+
+   .mosaic .wide {
+      grid-column: span 2;
+   }
+
+   .mosaic .tall {
+      grid-row: span 2;
+   }
+
+   .mosaic .large {
+      grid-column: span 2;
+      grid-row: span 2;
+   }
+
+   /* — the button: ink block, mono label, accent on hover — */
+   .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      border: var(--hairline) solid var(--line-strong);
+      border-radius: 0;
+      padding: 0.44rem 0.78rem;
+      background: var(--ink);
+      color: var(--paper);
+      font-family: var(--font-mono);
+      font-size: var(--step--1);
+      font-variant-numeric: tabular-nums lining-nums;
+      text-decoration: none;
+      cursor: pointer;
+   }
+
+   .btn:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--paper-2);
+   }
+
+   .btn[aria-disabled="true"] {
+      cursor: not-allowed;
+      opacity: 0.52;
+   }
+
+   .btn[aria-disabled="true"]:hover {
+      background: var(--ink);
+      border-color: var(--line-strong);
+      color: var(--paper);
+   }
+
+   /* — proposed edits, rendered with native ins/del rather than a diff fence — */
+   .change del {
+      background: color-mix(in oklab, var(--gold), transparent 84%);
+      color: color-mix(in oklab, var(--gold), var(--ink) 30%);
+   }
+
+   .change ins {
+      background: color-mix(in oklab, var(--gold), transparent 76%);
+      color: light-dark(color-mix(in oklab, var(--gold), var(--ink) 52%), color-mix(in oklab, var(--gold), var(--ink) 14%));
+   }
+
+   /* — a <dialog> shown in the flow of a specimen page, backdrop suppressed — */
+   .dialog-demo {
+      position: static;
+      inline-size: auto;
+      max-inline-size: none;
+      block-size: auto;
+      max-block-size: none;
+      margin: 0;
+      padding: 1rem;
+      color: var(--ink);
+   }
+
+   .dialog-demo h3 {
+      margin-block-start: 0;
+   }
+
+   .dialog-demo::backdrop {
+      background: transparent;
+   }
+
+   .dialog-demo menu {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.5rem;
+      margin: 1rem 0 0;
+      padding: 0;
+   }
+}
+
+@layer motion {
+   @media (prefers-reduced-motion: no-preference) {
+      .btn {
+         transition:
+            background 140ms ease,
+            border-color 140ms ease,
+            color 140ms ease,
+            transform 140ms ease;
+      }
+
+      .btn:hover {
+         transform: translateY(-1px);
+      }
+
+      .btn:active {
+         transform: translateY(0);
+      }
+   }
+}

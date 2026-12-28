@@ -1,0 +1,85 @@
+/* edition: strict-classic-print — the page of The Visual Display of
+   Quantitative Information, 2nd ed., reproduced as closely as type allows.
+   Face: ETbb ("ET Bembo", Michael Sharpe, MIT) — the OSS Bembo revival that
+   expands Tufte's ET Book with true small caps, full figure sets, and proper
+   kerning, and whose metrics sit closer to the book's Monotype Bembo than ET
+   Book's looser cut. Trim 194.7×254mm (PDF MediaBox); metrics measured from
+   the scan: column 103.6mm at 9.5mm, 12pt leading.
+   Editions override tokens, @page, @font-face, and print chrome — nothing
+   else. */
+
+@font-face {
+   font-family: "ETbb";
+   font-style: normal;
+   font-weight: 400;
+   font-display: swap;
+   src: url("etbb/ETbb-Regular.woff2") format("woff2");
+}
+@font-face {
+   font-family: "ETbb";
+   font-style: italic;
+   font-weight: 400;
+   font-display: swap;
+   src: url("etbb/ETbb-Italic.woff2") format("woff2");
+}
+@font-face {
+   font-family: "ETbb";
+   font-style: normal;
+   font-weight: 700;
+   font-display: swap;
+   src: url("etbb/ETbb-Bold.woff2") format("woff2");
+}
+@font-face {
+   font-family: "ETbb";
+   font-style: italic;
+   font-weight: 700;
+   font-display: swap;
+   src: url("etbb/ETbb-BoldItalic.woff2") format("woff2");
+}
+
+@page { size: 194.7mm 254mm; margin: 0; }
+
+@media print {
+   :root {
+      --font-serif: "ETbb", "ET Book", Palatino, Georgia, serif;
+      --step-0: 7pt;
+      --step--1: 8pt;
+   }
+   /* Book metrics, measured from the p.93 scan:
+      column 103.6mm at 9.5mm left, gutter 10.9mm, margin 50.5mm, line pitch
+      4.57mm (13pt). The print layout is a self-contained 3-column grid on
+      .doc-body — the screen page-grid/subgrid/narrow-collapse machinery does
+      not survive a fixed 194.7mm trim, so the edition replaces it wholesale. */
+   html { line-height: 1.33; }
+   body { font-family: var(--font-serif); font-size: 7pt; line-height: 12pt; }
+   .masthead, main > header, .reading-progress { display: none; }
+
+   .shell { display: block; padding: 24.4mm 0 0 9.5mm; inline-size: auto; }
+   .doc-body {
+      display: grid;
+      grid-template-columns: 103.6mm 10.9mm 50.5mm;
+      grid-auto-flow: row;
+      gap: 0;
+      letter-spacing: -0.04em;
+      word-spacing: -0.03em;
+   }
+   /* classic book flow: paragraphs butt together, first line indented,
+      no vertical space between them — so the column tracks the book line
+      for line rather than drifting by a paragraph gap each break */
+   .doc-body > * { grid-column: 1; margin: 0; }
+   .doc-body > p + p { text-indent: 1em; }
+   .doc-body > .note, .doc-body > .sidenote {
+      grid-column: 3;
+      font-size: 8pt;
+      line-height: 1.3;
+      border-inline-start: 0;
+      padding-inline-start: 0;
+   }
+   .doc-body > figure { grid-column: 1; margin-block: 12pt 0; }
+   .doc-body > figure img { inline-size: 100%; }
+
+   h2 { font-size: 7pt; font-weight: 700; font-style: normal; line-height: 12pt; margin-block-end: 12pt; }
+   blockquote { border-inline-start: 0; padding-inline-start: 8mm; text-align: center; line-height: 12pt; margin-block: 0; }
+   p { text-align: justify; text-wrap: auto; }
+   a.sn::after { font-family: var(--font-serif); font-size: 0.7em; }
+}

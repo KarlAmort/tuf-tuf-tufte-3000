@@ -1,0 +1,60 @@
+/* discofont-3000 is the one house data face: TX-02 Berkeley Mono, normalized locally to this family.
+ * An installed copy wins; otherwise web/variable.woff2 is fetched, and without it the system has a mono.
+ * The font is sold by U.S. Graphics and is not in this repository; README.md says where it goes and lists
+ * every property used here. */
+@font-face {
+   font-family: "discofont-3000";
+   src: local("discofont-3000"), local("🪩-3000 Variable"),
+        url("web/variable.woff2") format("woff2");
+   font-weight: 100 900;
+   font-stretch: 60% 100%;
+   font-style: oblique 0deg 16deg;
+   font-display: block;
+}
+
+/* the stylistic sets by name, for font-variant-alternates: styleset(…) */
+@font-feature-values "discofont-3000" {
+   @styleset {
+      zero-1: 1;
+      zero-2: 2;
+      zero-3: 3;
+      seven-alt: 4;
+      r-alt: 5;
+      bar-alt: 6;
+   }
+}
+
+/* — the major variations, named (use with class or composes; all stay inside the one family) — */
+:root {
+   --mono-3000: "discofont-3000", ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+
+.mono-3000 {
+   font-family: var(--mono-3000);
+   /* no invented bold, slant or capitals: every weight and angle is in the file */
+   font-synthesis: none;
+   /* one column per character: nothing may kern or join */
+   font-kerning: none;
+   font-variant-ligatures: none;
+   /* for the fallbacks; the house face is tabular with a slashed zero as drawn */
+   font-variant-numeric: tabular-nums lining-nums slashed-zero;
+}
+.mono-3000.is-thin    { font-weight: 100; }
+.mono-3000.is-light   { font-weight: 300; }
+.mono-3000.is-book    { font-weight: 400; }
+.mono-3000.is-retina  { font-weight: 450; }   /* the classic terminal weight */
+.mono-3000.is-bold    { font-weight: 700; }
+.mono-3000.is-black   { font-weight: 900; }
+.mono-3000.is-oblique { font-style: oblique 16deg; }
+.mono-3000.is-semicondensed  { font-stretch: 90%; }
+.mono-3000.is-condensed      { font-stretch: 80%; }
+.mono-3000.is-ultracondensed { font-stretch: 60%; }
+/* a one-line label or button, boxed from cap height to baseline so that padding is what it says */
+.mono-3000.is-label   { text-box: trim-both cap alphabetic; }
+
+.mono-3000.zero-1    { font-variant-alternates: styleset(zero-1); }
+.mono-3000.zero-2    { font-variant-alternates: styleset(zero-2); }
+.mono-3000.zero-3    { font-variant-alternates: styleset(zero-3); }
+.mono-3000.seven-alt { font-variant-alternates: styleset(seven-alt); }
+.mono-3000.r-alt     { font-variant-alternates: styleset(r-alt); }
+.mono-3000.bar-alt   { font-variant-alternates: styleset(bar-alt); }

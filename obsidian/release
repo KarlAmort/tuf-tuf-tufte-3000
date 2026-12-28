@@ -1,0 +1,44 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Zip what Obsidian needs, for people without Ruby or a build:
+#
+#    ruby obsidian/release DIRECTORY
+#
+# The installer builds an empty vault without the licensed font, a gateway or a token; five files of it are taken,
+# and the licences of what is bundled in them.
+
+require "fileutils"
+require "json"
+require "tmpdir"
+
+NAME = "tuf-tuf-tufte-3000"
+ROOT = File.expand_path("..", __dir__)
+FILES = %w[main.js manifest.json styles.css].map { |name| "plugins/#{NAME}/#{name}" } + %w[manifest.json theme.css].map { |name| "themes/#{NAME}/#{name}" }
+
+target = File.expand_path(ARGV[0] || abort("usage: release DIRECTORY"))
+FileUtils.mkdir_p(target)
+version = JSON.parse(File.read(File.join(ROOT, "package.json"), encoding: "UTF-8")).fetch("version")
+zip = File.join(target, "#{NAME}-#{version}-obsidian.zip")
+
+Dir.mktmpdir("tuf-release-") do |vault|
+   config = File.join(vault, ".obsidian")
+   FileUtils.mkdir_p(config)
+   absent = File.join(vault, "absent")
+   environment = { "TUF_FONT" => absent, "TERMINAL_TOKEN_FILE" => absent, "TERMINAL_ENDPOINT" => "" }
+   system(environment, RbConfig.ruby, File.join(__dir__, "install"), vault, out: File::NULL) or abort("release: the installer failed")
+
+   built = FILES.map { |name| File.binread(File.join(config, name)) }.join
+   Dir[File.join(ROOT, "discofont-3000/**/*.{woff2,ttf,otf}")].each do |font|
+      abort "release: #{font} is licensed and must not be in the zip" if built.include?([File.binread(font)].pack("m0"))
+   end
+
+   notice = "plugins/#{NAME}/LICENSES.txt"
+   texts = [File.join(ROOT, "LICENSE"), *Dir[File.join(ROOT, "licenses/*.txt")]].map { |path| "#{File.basename(path, ".txt")}\n\n#{File.read(path, encoding: "UTF-8")}" }
+   File.write(File.join(config, notice), texts.join("\n\n---\n\n"))
+
+   FileUtils.rm_f(zip)
+   system("zip", "-q", "-X", zip, *FILES, notice, chdir: config) or abort("release: zip failed")
+end
+
+puts "release: #{zip} (#{File.size(zip) / 1024} KB)"

@@ -1,0 +1,18 @@
+node_modules
+shortcuts/raw/
+shortcuts/.venv/
+shortcuts/embeddings*.npz
+__pycache__/
+.venv/
+# Berkeley Mono is licensed to one person: buy your own, see discofont-3000/README.md
+discofont-3000/mac/
+discofont-3000/web/
+discofont-3000/ios/
+discofont-3000/LICENSE-TX-02.txt
+# the author's containers
+.devcontainer/
+/compose.yml
+script/setup
+script/configure
+script/🪩
+pkg/

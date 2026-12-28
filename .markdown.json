@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "scopes": [
+    {
+      "paths": [
+        "*.md",
+        "obsidian/*.md",
+        "discofont-3000/*.md"
+      ],
+      "ownership": "owned"
+    },
+    {
+      "paths": [
+        "SKILL.md"
+      ],
+      "ownership": "owned",
+      "profile": "skill"
+    },
+    {
+      "paths": [
+        "crystal/spec/**",
+        "test/**",
+        "sample.md"
+      ],
+      "ownership": "fixture"
+    },
+    {
+      "paths": [
+        "README.md",
+        "node_modules/**",
+        ".git/**",
+        ".claude/**"
+      ],
+      "ownership": "excluded"
+    }
+  ]
+}

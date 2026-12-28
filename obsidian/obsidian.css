@@ -1,0 +1,332 @@
+/* The Obsidian bridge — the only hand-written part of the Obsidian theme.
+ *
+ * Obsidian's own app.css is UNLAYERED, so it beats every layered rule in
+ * tuf-tuf-tufte-3000 no matter the layer order. Nothing here therefore restyles
+ * elements directly where a variable exists: it repoints Obsidian's variables at
+ * the system's tokens, which is the one place the two systems meet. Colours are
+ * never restated — they resolve through light-dark() in the tokens layer, so the
+ * theme follows Obsidian's light/dark switch for free.
+ *
+ * Built into theme.css by ./install; never loaded on its own. */
+
+.theme-light { color-scheme: light; }
+.theme-dark { color-scheme: dark; }
+
+body {
+   /* Berlin blue is the vault's control mark. The plugin may repoint --accent
+      to another existing house token without introducing a second palette. */
+   --accent: var(--blue);
+   --mark: color-mix(in oklab, var(--accent), transparent 78%);
+
+   /* type — one face. The serif roles of the shared stylesheet resolve to it as well */
+   --font-serif: var(--font-mono);
+   --font-text-theme: var(--font-mono);
+   --font-interface-theme: var(--font-mono);
+   --font-monospace-theme: var(--font-mono);
+   --font-text-size: 19px;
+   --line-height-normal: 1.5;
+   --line-height-tight: 1.3;
+   --file-line-width: var(--measure);
+   --font-weight: 400;
+   --bold-weight: 600;
+
+   /* paper and ink */
+   --background-primary: var(--paper);
+   --background-primary-alt: var(--paper-2);
+   --background-secondary: var(--paper-2);
+   --background-secondary-alt: var(--paper-3);
+   --background-modifier-border: var(--rule);
+   --background-modifier-border-hover: var(--rule-strong);
+   --background-modifier-border-focus: var(--accent);
+   --background-modifier-hover: var(--wash);
+   --background-modifier-active-hover: var(--wash);
+   --background-modifier-form-field: var(--paper-2);
+   --text-normal: var(--ink);
+   --text-muted: var(--ink-soft);
+   --text-faint: var(--ink-mute);
+   --text-accent: var(--accent);
+   --text-accent-hover: var(--accent);
+   --text-on-accent: var(--paper);
+   --text-selection: var(--mark);
+   --text-highlight-bg: var(--mark);
+   --text-error: var(--bad);
+   --text-success: var(--ok);
+   --text-warning: var(--warn);
+   --link-color: var(--accent);
+   --link-color-hover: var(--accent);
+   --link-unresolved-color: var(--ink-mute);
+   --link-external-color: var(--accent);
+   --interactive-accent: var(--accent);
+   --interactive-accent-hover: var(--accent);
+   --interactive-normal: var(--paper-2);
+   --interactive-hover: var(--paper-3);
+   --icon-color: var(--ink-mute);
+   --icon-color-hover: var(--ink);
+   --caret-color: var(--accent);
+
+   /* rules and structure */
+   --hr-color: var(--rule);
+   --divider-color: var(--rule);
+   --divider-color-hover: var(--rule-strong);
+   --indentation-guide-color: var(--rule);
+   --radius-s: 0.2rem;
+   --radius-m: 0.25rem;
+   --radius-l: 0.3rem;
+   --shadow-s: none;
+   --shadow-l: var(--shadow);
+
+   /* headings — two sizes, the same in every view, so an underline drawn under a
+      headline is as long as the ==== typed under it */
+   --h1-size: 1.5625em;
+   --h2-size: 1.25em;
+   --h3-size: 1em;
+   --h4-size: 1em;
+   --h5-size: 1em;
+   --h6-size: 1em;
+   --h1-weight: 700;
+   --h2-weight: 700;
+   --h3-weight: 700;
+   --h4-weight: 600;
+   --h5-weight: 600;
+   --h6-weight: 600;
+   --h1-color: var(--ink);
+   --h2-color: var(--ink);
+   --h3-color: var(--ink);
+   --h4-color: var(--ink);
+   --h5-color: var(--ink);
+   --h6-color: var(--ink);
+   --heading-spacing: 1rlh;
+
+   /* prose furniture */
+   --blockquote-border-color: var(--rule-strong);
+   --blockquote-border-thickness: var(--hairline);
+   --blockquote-font-style: normal;
+   --blockquote-color: var(--ink-soft);
+   --code-background: var(--wash);
+   --code-normal: var(--ink-soft);
+   --code-size: 1em;
+   --table-header-background: var(--wash);
+   --table-row-alt-background: transparent;
+   --table-border-color: var(--rule);
+   --table-header-weight: 600;
+   --tag-background: var(--wash);
+   --tag-color: var(--ink-soft);
+   --tag-radius: 0.25em;
+   --checkbox-color: var(--accent);
+   --checkbox-marker-color: var(--paper);
+   --footnote-size: 0.8em;
+   --list-indent: 3ch;
+   --p-spacing: 1lh;
+
+   /* the margin column */
+   --note-gap: 3ch;
+   --note-side: clamp(20ch, 26cqi, 36ch);
+
+   /* graph and canvas take the chart slots, in their fixed order */
+   --graph-line: var(--rule);
+   --graph-node: var(--chart-2);
+   --graph-node-tag: var(--chart-5);
+   --graph-node-attachment: var(--chart-8);
+   --graph-node-unresolved: var(--ink-mute);
+   --graph-node-focused: var(--accent);
+   --canvas-color-1: var(--chart-1);
+   --canvas-color-2: var(--chart-5);
+   --canvas-color-3: var(--chart-7);
+   --canvas-color-4: var(--chart-3);
+   --canvas-color-5: var(--chart-4);
+   --canvas-color-6: var(--chart-6);
+}
+
+/* The source is the rendering. Each mark of the source has one drawn counterpart, in the same place and of the same
+   extent, and live preview and reading view share the rule that draws it:
+
+      ==== ----   a double, a single rule as long as the headline
+      >           a hairline in the first column, text from the third
+      > — Name    an attribution that keeps its dash and its place
+      |---|       the hairline under the head; the other pipes are the space of one column
+      ``` ```     a hairline above and below; the caption stays on the opening one
+      -           the dash itself
+      ---         a rule of three columns
+      {{tag}}     no width at all: the words change weight, or move to the margin and leave a number
+
+   Weight, slant, ink and rules may differ between the views; face, size and column may not. */
+:is(.markdown-rendered, .markdown-source-view.mod-cm6 .cm-content) {
+   font-family: var(--font-mono);
+   font-synthesis: none;
+   font-kerning: none;
+   font-variant-ligatures: none;
+   font-variant-numeric: tabular-nums lining-nums slashed-zero;
+}
+.markdown-rendered :is(em, i, q, cite, .kicker, .abstract),
+.markdown-source-view.mod-cm6 .cm-em { font-style: oblique 16deg; }
+:is(.markdown-rendered, .markdown-source-view.mod-cm6) :is(strong, .cm-strong) { font-weight: 700; }
+
+/* headlines */
+.markdown-rendered :is(h1, h2, h3, h4, h5, h6) {
+   font-family: inherit;
+   font-variant-caps: normal;
+   font-style: normal;
+   letter-spacing: normal;
+   line-height: var(--line-height-tight);
+   text-box: normal;
+}
+.markdown-rendered :is(h1, h2) { inline-size: fit-content; max-inline-size: 100%; padding-block-end: 0.2em; }
+.markdown-rendered h1 { border-block-end: 4px double var(--ink-mute); }
+.markdown-rendered h2 { border-block-end: var(--hairline) solid var(--ink-mute); }
+.markdown-rendered h4 { font-style: oblique 16deg; }
+.markdown-source-view.mod-cm6 :is(.HyperMD-header, .cm-header) {
+   font-family: inherit;
+   letter-spacing: normal;
+   line-height: var(--line-height-tight);
+}
+.markdown-source-view.mod-cm6 :is(.cm-formatting, .tuf-tag, .tuf-hint-line, .cm-url, .cm-comment) { color: var(--ink-mute); }
+.markdown-source-view.mod-cm6 .cm-formatting-header { font-weight: 400; }
+.markdown-source-view.mod-cm6 .cm-line.tuf-under { padding-block: 0; color: var(--ink-mute); font-weight: 400; line-height: 1; }
+.markdown-source-view.mod-cm6 .cm-line.tuf-under :is(span) { color: inherit; font-size: 1em; font-weight: inherit; }
+.markdown-source-view.mod-cm6 .cm-line.tuf-under-1 { font-size: var(--h1-size); }
+.markdown-source-view.mod-cm6 .cm-line.tuf-under-2 { font-size: var(--h2-size); }
+
+/* front matter: the same three lines, printed or typed */
+.markdown-source-view.mod-cm6 .tuf-front,
+.markdown-source-view.mod-cm6 .tuf-front :is(span) { color: var(--ink-mute); font-size: 1em; font-weight: 400; font-style: normal; line-height: var(--line-height-normal); }
+.markdown-source-view.mod-cm6 .tuf-front-title,
+.markdown-source-view.mod-cm6 .tuf-front-title :is(span) { color: var(--ink); font-weight: 700; }
+.markdown-rendered .tuf-header { margin-block-end: 2lh; }
+.markdown-rendered .tuf-header > * { margin-block: 0 0.5lh; }
+.markdown-rendered .tuf-header .kicker { font-size: 1em; font-style: normal; color: var(--accent); }
+.markdown-rendered .tuf-header .abstract { color: var(--ink-soft); }
+:is(.markdown-preview-view:has(.tuf-header), .markdown-source-view:has(.tuf-front)) .inline-title { display: none; }
+
+/* prose furniture */
+.markdown-rendered hr { inline-size: 3ch; margin-inline: 0; margin-block: 2lh; border-block-start: var(--hairline) solid var(--ink-mute); }
+.markdown-rendered ul > li:not(.task-list-item)::marker { content: "-  "; color: var(--ink-mute); }
+.markdown-rendered ul > li > .list-bullet { display: none; }
+.markdown-source-view.mod-cm6 .cm-formatting-list-ul .list-bullet::after { content: "-"; inline-size: auto; block-size: auto; border-radius: 0; background: none; box-shadow: none; color: var(--ink-mute); transform: none; position: static; }
+.markdown-source-view.mod-cm6 hr { inline-size: 3ch; margin-inline: 0; border-block-start: var(--hairline) solid var(--ink-mute); }
+.markdown-rendered blockquote,
+.markdown-source-view.mod-cm6 .HyperMD-quote { color: var(--ink-soft); }
+.markdown-rendered blockquote { margin-inline: 0; padding-inline: calc(2ch - var(--hairline)) 0; border: 0; border-inline-start: var(--hairline) solid var(--rule-strong); }
+.markdown-rendered a,
+.markdown-source-view.mod-cm6 .cm-link { text-decoration-line: underline; text-decoration-thickness: from-font; text-underline-offset: 0.14em; }
+
+/* an epigraph is the one large thing that is not a headline */
+.markdown-rendered .epigraph,
+.markdown-source-view.mod-cm6 .cm-line.tuf-epigraph { font-size: 1.25em; font-style: oblique 16deg; color: var(--ink); }
+.markdown-rendered .epigraph > * { margin-block: 0; }
+.markdown-rendered .epigraph > * + * { margin-block-start: 0.5lh; }
+.markdown-rendered .epigraph footer,
+.markdown-source-view.mod-cm6 .cm-line.tuf-attribution { font-size: 1em; font-style: normal; color: var(--ink-mute); }
+.markdown-rendered .epigraph footer { font-size: 0.8em; }
+.markdown-rendered .epigraph footer :is(em, cite) { font-style: oblique 16deg; }
+
+/* the mono has no small caps, and none are faked: a new thought speaks up in weight */
+:is(.markdown-rendered, .markdown-source-view.mod-cm6) :is(new-thought, .new-thought) { font-size: inherit; font-variant-caps: normal; font-weight: 700; letter-spacing: normal; }
+.markdown-source-view.mod-cm6 .tuf-note { color: var(--ink-soft); }
+:is(.markdown-rendered, .markdown-source-view.mod-cm6) .pagebreak { margin-inline: 0; color: var(--ink-mute); font-size: 0.8em; vertical-align: super; line-height: 0; }
+
+/* Notes and asides. A float is what a margin note is: it starts on the line that refers to it, the next one stacks below,
+   and nothing has to be measured by script. The shared stylesheet has a page grid instead; Obsidian does not. */
+.markdown-preview-view,
+.markdown-source-view.mod-cm6 .cm-scroller { container-type: inline-size; }
+.sn { color: var(--accent); font-size: 0.7em; line-height: 0; vertical-align: super; }
+:is(.note, .sidenote) {
+   display: block;
+   float: inline-start;
+   clear: both;
+   inline-size: 100%;
+   margin-block: 0.35lh 0.7lh;
+   padding-inline-start: 2ch;
+   color: var(--ink-soft);
+   font-size: 0.8em;
+   font-weight: 400;
+   font-style: normal;
+   line-height: 1.42;
+   text-align: start;
+   text-indent: 0;
+   white-space: normal;
+}
+.sidenote { font-style: oblique 16deg; }
+.note::before { content: attr(data-note) " "; color: var(--accent); }
+.markdown-source-view.mod-cm6 .cm-scroller { align-items: stretch; }
+
+/* the editor keeps white space, and rendered Markdown ends in a line break */
+.tuf-noted { white-space: normal; }
+
+/* a note being typed is shown in the margin as well; without a margin it would only be there twice */
+.tuf-draft { display: none; }
+
+@container (inline-size >= 42rem) {
+   .tuf-draft { display: inline; }
+   .markdown-preview-view.is-readable-line-width .markdown-preview-sizer,
+   .markdown-source-view.mod-cm6.is-readable-line-width .cm-sizer {
+      max-inline-size: calc(var(--measure) + var(--note-gap) + var(--note-side));
+   }
+   .markdown-preview-view .markdown-preview-sizer,
+   .markdown-source-view.mod-cm6 .cm-sizer { padding-inline-end: calc(var(--note-gap) + var(--note-side)); }
+   :is(.note, .sidenote) {
+      float: inline-end;
+      clear: inline-end;
+      inline-size: var(--note-side);
+      margin-block: 0.2lh 0.7lh;
+      margin-inline-end: calc(-1 * (var(--note-gap) + var(--note-side)));
+      padding-inline-start: 0;
+   }
+   .markdown-preview-view .wide { clear: both; margin-inline-end: calc(-1 * (var(--note-gap) + var(--note-side))); }
+   .markdown-preview-view .margin { float: inline-end; clear: inline-end; inline-size: var(--note-side); margin-inline-end: calc(-1 * (var(--note-gap) + var(--note-side))); font-size: 0.8em; }
+}
+
+/* fences */
+.markdown-rendered .tuf-hint { display: none; }
+.markdown-rendered figure { margin: 1lh 0; padding-block: 0.5lh; border-block: var(--hairline) solid var(--rule-strong); display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5lh; }
+.markdown-rendered figure > figcaption { order: -1; margin: 0; font-size: 1em; font-family: inherit; color: var(--ink-soft); text-align: start; }
+.markdown-rendered figure > script { display: none; }
+.markdown-rendered figure > :is(pre, .chart, .table-wrap, .embed-original) { margin: 0; }
+.markdown-rendered pre,
+.markdown-source-view.mod-cm6 .HyperMD-codeblock { background: transparent; }
+.markdown-rendered pre { margin-block: 1lh; padding: 0.5lh 0; border: 0; border-block: var(--hairline) solid var(--rule-strong); border-radius: 0; }
+.markdown-rendered figure pre { padding: 0; border: 0; }
+.markdown-source-view.mod-cm6 .cm-line.HyperMD-codeblock { padding-inline: 0; border-radius: 0; }
+.markdown-source-view.mod-cm6 .cm-line.HyperMD-codeblock-begin { border-block-start: var(--hairline) solid var(--rule-strong); }
+.markdown-source-view.mod-cm6 .cm-line.HyperMD-codeblock-end { border-block-end: var(--hairline) solid var(--rule-strong); }
+.markdown-source-view.mod-cm6 .cm-line[data-caption]::before { content: attr(data-caption); color: var(--ink-soft); }
+.markdown-rendered pre code { font-size: 1em; }
+.markdown-rendered figure :is(.figure-data, .embed-original) { font-size: 0.8em; }
+.markdown-rendered :is(.chart, .automaton, .pipeline) svg { display: block; inline-size: 100%; block-size: auto; }
+.markdown-rendered .automaton-state rect { fill: var(--paper); stroke: currentColor; }
+.markdown-rendered .automaton-edge { fill: none; stroke: currentColor; }
+.markdown-rendered .automaton :is(.role-dropped, .role-narrowed) { opacity: 0.42; stroke-dasharray: 4 3; }
+.markdown-rendered .map-frame { min-block-size: 10lh; border: var(--hairline) solid var(--rule); background: var(--wash); }
+/* above its own line in the editor, where the line itself says the source */
+.tuf-play { display: block; margin-block: 0.5lh; }
+.markdown-rendered.tuf-play figure { margin: 0; padding: 0; border: 0; }
+.tuf-play figcaption { display: none; }
+/* 72 letters across, each two cells high for one wide */
+.markdown-rendered pre.letters { font-size: 0.78em; line-height: 1.2; white-space: pre; overflow-x: auto; margin: 0; }
+.markdown-source-view.mod-cm6 .cm-line.tuf-letters { font-size: 0.78em; line-height: 1.2; white-space: pre; }
+.markdown-rendered .player { display: block; inline-size: 100%; max-inline-size: 550px; border: 0; }
+.markdown-rendered .player-tiktok { max-inline-size: 325px; aspect-ratio: 325 / 578; }
+.markdown-rendered .embed iframe:not(.player) { inline-size: 100%; aspect-ratio: 16 / 9; border: 0; }
+.markdown-rendered .embed :is(img, video) { display: block; inline-size: 100%; block-size: auto; }
+
+/* tables */
+.markdown-rendered table { inline-size: auto; max-inline-size: 100%; border-collapse: collapse; border: 0; }
+.markdown-rendered :is(th, td) { border: 0; padding: 0 1ch; line-height: inherit; vertical-align: baseline; font-size: inherit; font-weight: 400; background: none; }
+.markdown-rendered :is(tr, thead, tbody tr:hover) { border: 0; background: none; }
+.markdown-rendered thead th { border-block-end: var(--hairline) solid var(--rule-strong); color: var(--ink-soft); font-weight: 600; }
+.markdown-rendered thead th > button { display: inline; block-size: auto; inline-size: auto; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; cursor: pointer; }
+.markdown-rendered .table-cell-wrapper { padding: 0; }
+.markdown-rendered tfoot td { border-block-start: var(--hairline) solid var(--rule-strong); }
+.markdown-rendered tbody tr:hover :is(td, th) { background: var(--wash); }
+.markdown-rendered .group th { padding-block-start: 0.5lh; font-weight: 700; text-align: start; }
+.markdown-rendered td.num { text-align: end; }
+.markdown-rendered td small { font-size: 0.8em; color: var(--ink-mute); }
+.markdown-rendered td:first-child > small { display: block; }
+
+/* the slash menu shows each element as it is typed */
+.tuf-snippet { display: grid; grid-template-columns: 14ch minmax(0, 1fr); align-items: baseline; gap: 2ch; font-family: var(--font-mono); }
+.suggestion-item .tuf-snippet-show { margin: 0; padding: 0; border: 0; background: none; overflow: hidden; color: var(--ink-mute); font: inherit; font-size: 0.8em; line-height: 1.2; }
+
+/* controls */
+.markdown-rendered [class^="block-language-"] { margin-block: 0.5lh; }
+.markdown-rendered .control-button { display: inline-flex; gap: 2ch; padding: 0.25lh 1ch; border: var(--hairline) solid var(--accent); background: none; color: var(--accent); text-decoration-line: none; }
+.markdown-rendered .control-button kbd { border: 0; padding: 0; background: none; color: var(--ink-mute); font: inherit; }

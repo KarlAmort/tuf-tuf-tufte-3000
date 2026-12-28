@@ -1,0 +1,71 @@
+{
+   "name": "tuf-tuf-tufte-3000",
+   "version": "3002.0.0",
+   "description": "Source-first document and data design system: semantic sidenotes, native MathML, honest charts, responsive and print layouts, a normative Markdown contract, and an Obsidian edition.",
+   "scripts": {
+      "build": "bundle exec rake build",
+      "build:plugin": "bundle exec rake obsidian/plugin/main.js"
+   },
+   "license": "MIT",
+   "style": "tuf-tuf-tufte-3000.css",
+   "exports": {
+      ".": "./tuf-tuf-tufte-3000.js",
+      "./css": "./tuf-tuf-tufte-3000.css",
+      "./fonts/*": "./fonts/*"
+   },
+   "files": [
+      "tuf-tuf-tufte-3000.css",
+      "dotdotdot.css",
+      "discofont-3000/README.md",
+      "discofont-3000/demo.html",
+      "discofont-3000/demo.png",
+      "discofont-3000/discofont-3000.css",
+      "discofont-3000/font-profile",
+      "tuf-tuf-tufte-3000.js",
+      "styles.js",
+      "styles/",
+      "shortcuts/choices.json",
+      "render.js",
+      "fonts/",
+      "editions/",
+      "transform",
+      "install.rb",
+      "sample.md",
+      "Gemfile",
+      "Gemfile.lock",
+      "Rakefile",
+      "SKILL.md",
+      "CONTRACT.md",
+      "DESIGN.md",
+      "README.md",
+      "SPECIMEN.md",
+      "SPECIMEN.html",
+      "tuf-tuf-tufte-3000.gemspec",
+      "lib/",
+      "obsidian/",
+      "assets/",
+      "colors.md",
+      "THIRD-PARTY.md",
+      "licenses/"
+   ],
+   "repository": {
+      "type": "git",
+      "url": "https://github.com/KarlAmort/tuf-tuf-tufte-3000.git"
+   },
+   "dependencies": {
+      "@xterm/addon-fit": "0.12.0-beta.299",
+      "@xterm/xterm": "6.1.0-beta.302",
+      "katex": "^0.18.4",
+      "mermaid": "^11.17.0",
+      "prettier": "^3.10.3"
+   },
+   "devDependencies": {
+      "@mapbox/vector-tile": "^3.0.0",
+      "esbuild": "^0.28.2",
+      "obsidian": "^1.13.1",
+      "pbf": "^5.2.1"
+   },
+   "allowScripts": {
+      "esbuild@0.28.2": true
+   }
+}

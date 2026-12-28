@@ -1,0 +1,12 @@
+{
+  "id": "house",
+  "label": "House",
+  "css": "style.css",
+  "schemes": [
+    "auto",
+    "light",
+    "dark"
+  ],
+  "description": "The installed tuf-tuf-tufte-3000 house style.",
+  "version": "3000.0.1"
+}

@@ -1,0 +1,346 @@
+@layer components {
+/*
+ * Copyright (c) 2014 The xterm.js authors. All rights reserved.
+ * Copyright (c) 2012–2013 Christopher Jeffrey. MIT License.
+ * House bridge for @xterm/xterm 6.1.0-beta.302.
+ */
+
+.xterm {
+   position: relative;
+   cursor: text;
+   user-select: none;
+   -webkit-user-select: none;
+}
+
+.xterm.focus,
+.xterm:focus { outline: none; }
+
+.xterm .xterm-helpers {
+   position: absolute;
+   inset-block-start: 0;
+   z-index: 5;
+}
+
+.xterm .xterm-helper-textarea {
+   position: absolute;
+   inset-block-start: 0;
+   inset-inline-start: -9999em;
+   z-index: -5;
+   inline-size: 0;
+   block-size: 0;
+   margin: 0;
+   padding: 0;
+   overflow: hidden;
+   border: 0;
+   opacity: 0;
+   resize: none;
+   white-space: nowrap;
+}
+
+.xterm .composition-view {
+   position: absolute;
+   z-index: 1;
+   display: none;
+   background: var(--background-primary);
+   color: var(--text-normal);
+   white-space: nowrap;
+}
+
+.xterm .composition-view.active { display: block; }
+
+.xterm .xterm-viewport {
+   position: absolute;
+   inset: 0;
+   overflow-y: scroll;
+   background: var(--background-primary);
+   cursor: default;
+}
+
+.xterm .xterm-screen { position: relative; }
+
+.xterm .xterm-screen canvas {
+   position: absolute;
+   inset-block-start: 0;
+   inset-inline-start: 0;
+}
+
+.xterm.enable-mouse-events { cursor: default; }
+.xterm.xterm-cursor-pointer,
+.xterm .xterm-cursor-pointer { cursor: pointer; }
+.xterm.column-select.focus { cursor: crosshair; }
+
+.xterm .xterm-accessibility:not(.debug),
+.xterm .xterm-message {
+   position: absolute;
+   inset: 0;
+   z-index: 10;
+   color: transparent;
+   pointer-events: none;
+}
+
+.xterm .xterm-accessibility-tree:not(.debug) *::selection { color: transparent; }
+
+.xterm .xterm-accessibility-tree {
+   font-family: var(--font-mono, "discofont-3000", monospace);
+   user-select: text;
+   white-space: pre;
+}
+
+.xterm .xterm-accessibility-tree > div {
+   inline-size: fit-content;
+   transform-origin: 0;
+}
+
+.xterm .live-region {
+   position: absolute;
+   inset-inline-start: -9999px;
+   inline-size: 1px;
+   block-size: 1px;
+   overflow: hidden;
+}
+
+.tuf-terminal-screen .xterm .xterm-dim { opacity: 1; }
+.xterm-underline-1 { text-decoration: underline; }
+.xterm-underline-2 { text-decoration: double underline; }
+.xterm-underline-3 { text-decoration: wavy underline; }
+.xterm-underline-4 { text-decoration: dotted underline; }
+.xterm-underline-5 { text-decoration: dashed underline; }
+.xterm-overline { text-decoration: overline; }
+.xterm-overline.xterm-underline-1 { text-decoration: overline underline; }
+.xterm-overline.xterm-underline-2 { text-decoration: overline double underline; }
+.xterm-overline.xterm-underline-3 { text-decoration: overline wavy underline; }
+.xterm-overline.xterm-underline-4 { text-decoration: overline dotted underline; }
+.xterm-overline.xterm-underline-5 { text-decoration: overline dashed underline; }
+.xterm-strikethrough { text-decoration: line-through; }
+
+.xterm-screen .xterm-decoration-container .xterm-decoration {
+   position: absolute;
+   z-index: 6;
+}
+
+.xterm-screen .xterm-decoration-container .xterm-decoration.xterm-decoration-top-layer { z-index: 7; }
+
+.xterm-decoration-overview-ruler {
+   position: absolute;
+   inset-block-start: 0;
+   inset-inline-end: 0;
+   z-index: 8;
+   pointer-events: none;
+}
+
+.xterm-decoration-top {
+   position: relative;
+   z-index: 2;
+}
+
+.xterm .xterm-scrollable-element > .xterm-scrollbar { cursor: default; }
+
+}
+
+@layer reset, tokens, base, layout, sidenotes, typography, components, charts, forms, media, motion, print, utilities, dotdotdot;
+
+@layer tokens {
+body.tuf-controlled {
+   --tuf-blue: var(--color-blue, var(--interactive-accent));
+   --tuf-gold: var(--color-yellow, var(--interactive-accent));
+   --tuf-green: var(--color-green, var(--interactive-accent));
+   --tuf-violet: var(--color-purple, var(--interactive-accent));
+   --tuf-red: var(--color-red, var(--interactive-accent));
+   --accent: var(--tuf-mark, var(--blue, var(--tuf-blue)));
+   --accent-soft: color-mix(in oklab, var(--accent), transparent 72%);
+   --mark: color-mix(in oklab, var(--accent), transparent 78%);
+   --background-modifier-border-focus: var(--accent);
+   --checkbox-color: var(--accent);
+   --interactive-accent: var(--accent);
+   --interactive-accent-hover: var(--accent);
+   --link-color: var(--accent);
+   --link-color-hover: var(--accent);
+   --text-accent: var(--accent);
+   --text-accent-hover: var(--accent);
+   --text-highlight-bg: var(--mark);
+   --text-selection: var(--mark);
+   accent-color: var(--accent);
+   scrollbar-color: var(--accent-soft) transparent;
+}
+}
+
+@layer components {
+body.tuf-controlled :focus-visible { outline-color: var(--accent); }
+body.tuf-controlled ::selection { background: var(--mark); }
+
+body.tuf-controlled :is(.workspace-tab-header.is-active, .nav-file-title.is-active, .nav-folder-title.is-active) {
+   border-block-start-color: var(--accent);
+   box-shadow: inset 0 0.14rem 0 var(--accent);
+}
+
+body.tuf-controlled :is(.clickable-icon.is-active, [aria-pressed="true"], .menu-item.selected, .suggestion-item.is-selected) {
+   color: var(--accent);
+}
+
+body.tuf-controlled :is(.markdown-rendered figure, .markdown-rendered .table-wrap) {
+   border-block-start-color: color-mix(in oklab, var(--accent), transparent 58%);
+}
+
+body.tuf-controlled :is(.markdown-rendered figcaption, .markdown-rendered thead th, .markdown-rendered a.sn::after, .markdown-rendered .note::before) {
+   color: var(--accent);
+}
+
+body.tuf-controlled .cm-editor.cm-focused { box-shadow: inset 0.14rem 0 0 var(--accent); }
+
+.tuf-status {
+   color: var(--accent);
+   cursor: pointer;
+   font-family: var(--font-mono, "discofont-3000", monospace);
+   font-variant-numeric: tabular-nums lining-nums;
+}
+
+.tuf-control {
+   container-type: inline-size;
+   inline-size: min(100%, 60rem);
+   margin-inline: auto;
+   padding: 1rem;
+}
+
+.tuf-control h1 {
+   color: var(--ink, var(--text-normal));
+   font-family: var(--font-mono, "discofont-3000", monospace);
+   font-size: var(--step-3, 2rem);
+   font-variant-caps: small-caps;
+   font-weight: 500;
+}
+
+.tuf-facts {
+   display: grid;
+   grid-template-columns: minmax(8rem, max-content) minmax(0, 1fr);
+   margin-block: 1rlh;
+   border-block-start: var(--hairline, 1px) solid var(--accent);
+   font-family: var(--font-mono, "discofont-3000", monospace);
+   font-variant-numeric: tabular-nums lining-nums;
+}
+
+.tuf-facts :is(dt, dd) {
+   min-inline-size: 0;
+   margin: 0;
+   padding-block: 0.35rlh;
+   border-block-end: var(--hairline, 1px) solid var(--rule, var(--background-modifier-border));
+   overflow-wrap: anywhere;
+}
+
+.tuf-facts dt { color: var(--ink-mute, var(--text-muted)); }
+.tuf-facts dd { color: var(--ink, var(--text-normal)); text-align: end; }
+
+.tuf-actions {
+   display: flex;
+   flex-wrap: wrap;
+   gap: 0.5rem;
+}
+
+.tuf-action {
+   display: inline-flex;
+   align-items: center;
+   gap: 0.5ch;
+   border: var(--hairline, 1px) solid var(--accent);
+   border-radius: var(--radius-s, 0.25rem);
+   background: var(--paper-2, var(--background-secondary));
+   color: var(--accent);
+   font-family: var(--font-mono, "discofont-3000", monospace);
+}
+
+.tuf-action:hover {
+   background: var(--accent);
+   color: var(--paper, var(--background-primary));
+}
+
+.tuf-action-icon {
+   display: inline-flex;
+   inline-size: 1em;
+   block-size: 1em;
+}
+
+.tuf-terminal {
+   display: grid;
+   grid-template-rows: auto minmax(0, 1fr);
+   block-size: 100%;
+   padding: 0;
+   overflow: hidden;
+   background: var(--background-primary);
+}
+
+.tuf-terminal-head {
+   display: grid;
+   grid-template-columns: minmax(8rem, 1fr) auto auto;
+   align-items: center;
+   gap: 0.75rem;
+   min-inline-size: 0;
+   padding: 0.4rem 0.6rem;
+   border-block-end: var(--hairline, 1px) solid var(--rule, var(--background-modifier-border));
+   font-family: var(--font-mono, "discofont-3000", monospace);
+}
+
+.tuf-terminal-head h1 {
+   min-inline-size: 0;
+   margin: 0;
+   overflow: hidden;
+   color: var(--text-normal);
+   font: inherit;
+   font-weight: 700;
+   text-overflow: ellipsis;
+   white-space: nowrap;
+}
+
+.tuf-terminal-head output {
+   color: var(--text-muted);
+   white-space: nowrap;
+}
+
+.tuf-terminal-connect {
+   display: flex;
+   align-items: center;
+   gap: 0.5rem;
+   min-inline-size: 0;
+}
+
+.tuf-terminal-connect button { min-inline-size: 0; }
+.tuf-terminal-screen { min-block-size: 0; padding: 0.5rem; }
+.tuf-terminal-screen .xterm { block-size: 100%; }
+
+.tuf-error {
+   border-block-start: var(--hairline, 1px) solid var(--bad, var(--text-error));
+   color: var(--bad, var(--text-error));
+   white-space: pre-wrap;
+}
+
+.markdown-preview-view > .tuf-help {
+   position: absolute;
+   inset-block-start: 0.5rem;
+   inset-inline-end: 0.5rem;
+   z-index: var(--layer-popover, 30);
+}
+
+.markdown-preview-view > .tuf-shortcuts {
+   position: absolute;
+   inset-block-start: 2.5rem;
+   inset-inline-end: 0.5rem;
+   z-index: var(--layer-popover, 30);
+   inline-size: min(26rem, calc(100% - 1rem));
+   border: var(--hairline, 1px) solid var(--rule-strong, var(--background-modifier-border));
+   padding: 0.75rem;
+   background: var(--paper, var(--background-primary));
+   box-shadow: var(--shadow-s);
+}
+
+@container (inline-size < 28rem) {
+   .tuf-facts { grid-template-columns: 1fr; }
+   .tuf-facts dt { border-block-end: 0; padding-block-end: 0; }
+   .tuf-facts dd { padding-block-start: 0; text-align: start; }
+   .tuf-actions { display: grid; }
+   .tuf-terminal-head { grid-template-columns: 1fr auto; }
+   .tuf-terminal-connect { grid-column: 1 / -1; }
+}
+}
+
+@media print {
+   @layer print {
+   .tuf-control, .tuf-status, .tuf-terminal { display: none; }
+   }
+}

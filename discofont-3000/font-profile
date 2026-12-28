@@ -1,0 +1,206 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "cgi"
+require "digest"
+require "fileutils"
+require "openssl"
+require "rexml/document"
+require "tmpdir"
+
+NAME = "discofont-3000"
+IDENTIFIER = "berlin.amort.fonts.discofont-3000"
+SOURCE = File.expand_path(ENV.fetch("TUF_FONT_SOURCE", "/usr/local/share/fonts/TX-02/🪩-3000.ttf"))
+OUTPUT = File.expand_path(ARGV.fetch(0, File.dirname(SOURCE)))
+FACES = {
+   "thin" => [100, 0],
+   "light" => [300, 0],
+   "retina" => [375, 0],
+   "book" => [450, 0],
+   "bold" => [700, 0],
+   "black" => [900, 0],
+   "thin-oblique" => [100, -16],
+   "light-oblique" => [300, -16],
+   "retina-oblique" => [375, -16],
+   "book-oblique" => [450, -16],
+   "bold-oblique" => [700, -16],
+   "black-oblique" => [900, -16]
+}.freeze
+
+def uuid(identifier)
+   bytes = [Digest::SHA256.hexdigest(identifier)[0, 32]].pack("H*").bytes
+   bytes[6] = (bytes[6] & 0x0f) | 0x50
+   bytes[8] = (bytes[8] & 0x3f) | 0x80
+   hex = bytes.pack("C*").unpack1("H*")
+   [hex[0, 8], hex[8, 4], hex[12, 4], hex[16, 4], hex[20, 12]].join("-").upcase
+end
+
+def style(face)
+   face.split("-").map(&:capitalize).join(" ")
+end
+
+def bits(value)
+   format("%016b", value).scan(/.{8}/).join(" ")
+end
+
+def tables(font)
+   data = File.binread(font)
+   abort "font-profile: #{font} is not TrueType" unless data.start_with?("\x00\x01\x00\x00".b)
+   count = data.byteslice(4, 2).unpack1("n")
+   Array.new(count) { |index| data.byteslice(12 + (index * 16), 4) }
+end
+
+def rename(font, output, face, weight, slant)
+   table = "#{output}.ttx"
+   command = ["fonttools", "ttx", "-q", "-t", "name", "-t", "OS/2", "-t", "head", "-t", "post", "-o", table, font]
+   abort "font-profile: metadata export failed for #{font}" unless system(*command)
+
+   label = style(face)
+   upright = label.delete_suffix(" Oblique")
+   legacy = "#{NAME} #{upright}"
+   subfamily = slant.negative? ? "Oblique" : "Regular"
+   postscript = "#{NAME}-#{label.delete(" ")}"
+   names = {
+      1 => legacy,
+      2 => subfamily,
+      3 => "2.003;#{postscript}",
+      4 => "#{NAME} #{label}",
+      6 => postscript,
+      16 => NAME,
+      17 => label
+   }
+   xml = File.read(table)
+   names.each do |id, value|
+      pattern = %r{(<namerecord nameID="#{id}"[^>]*>\s*).*?(\s*</namerecord>)}m
+      # Some TX-02 builds omit the typographic subfamily (17); add the record rather than refuse them.
+      unless xml.match?(pattern)
+         xml.sub!("</name>", "<namerecord nameID=\"#{id}\" platformID=\"3\" platEncID=\"1\" langID=\"0x409\">#{CGI.escapeHTML(value)}</namerecord>\n</name>")
+         next
+      end
+      xml.gsub!(pattern) { "#{Regexp.last_match(1)}#{CGI.escapeHTML(value)}#{Regexp.last_match(2)}" }
+   end
+
+   bold = weight >= 700
+   oblique = slant.negative?
+   selection = 0x0080 | 0x0100
+   selection |= 0x0001 | 0x0200 if oblique
+   selection |= 0x0020 if bold
+   selection |= 0x0040 if weight == 450 && !oblique
+   mac = (bold ? 0x0001 : 0) | (oblique ? 0x0002 : 0)
+   xml.sub!(%r{<fsSelection value="[^"]+"/>}, "<fsSelection value=\"#{bits(selection)}\"/>")
+   xml.sub!(%r{<macStyle value="[^"]+"/>}, "<macStyle value=\"#{bits(mac)}\"/>")
+   xml.sub!(%r{<italicAngle value="[^"]+"/>}, "<italicAngle value=\"#{slant.to_f}\"/>")
+   File.write(table, xml)
+
+   abort "font-profile: metadata replacement failed for #{font}" unless system("fonttools", "ttx", "-q", "-m", font, "-o", output, table)
+end
+
+def payload(font, face)
+   identifier = "#{IDENTIFIER}.#{face.tr("-", ".")}"
+   label = style(face)
+   encoded = [File.binread(font)].pack("m0").scan(/.{1,76}/).join("\n               ")
+   <<~PAYLOAD.chomp
+      <dict>
+         <key>Font</key>
+         <data>
+         #{encoded}
+         </data>
+         <key>Name</key>
+         <string>#{NAME} #{label}.ttf</string>
+         <key>PayloadDescription</key>
+         <string>Installs the #{NAME} #{label} static TrueType face.</string>
+         <key>PayloadDisplayName</key>
+         <string>#{NAME} #{label}</string>
+         <key>PayloadIdentifier</key>
+         <string>#{identifier}</string>
+         <key>PayloadOrganization</key>
+         <string>amort.berlin</string>
+         <key>PayloadType</key>
+         <string>com.apple.font</string>
+         <key>PayloadUUID</key>
+         <string>#{uuid(identifier)}</string>
+         <key>PayloadVersion</key>
+         <integer>1</integer>
+      </dict>
+   PAYLOAD
+end
+
+def profile(fonts)
+   content = FACES.keys.map { |face| payload(fonts.fetch(face), face) }.join("\n         ")
+   <<~XML
+      <?xml version="1.0" encoding="UTF-8"?>
+      <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+      <plist version="1.0">
+      <dict>
+         <key>PayloadContent</key>
+         <array>
+         #{content}
+         </array>
+         <key>PayloadDescription</key>
+         <string>Installs all 12 static TrueType faces of #{NAME}.</string>
+         <key>PayloadDisplayName</key>
+         <string>#{NAME}</string>
+         <key>PayloadIdentifier</key>
+         <string>#{IDENTIFIER}</string>
+         <key>PayloadOrganization</key>
+         <string>amort.berlin</string>
+         <key>PayloadType</key>
+         <string>Configuration</string>
+         <key>PayloadUUID</key>
+         <string>#{uuid(IDENTIFIER)}</string>
+         <key>PayloadVersion</key>
+         <integer>1</integer>
+         <key>TargetDeviceType</key>
+         <integer>1</integer>
+      </dict>
+      </plist>
+   XML
+end
+
+# A signed profile is binary: servers and viewers hand it over as a file instead of showing its XML as text.
+# The key is made for this one signature and forgotten, so iPadOS calls the signer unverified.
+def sign(xml)
+   key = OpenSSL::PKey::RSA.new(2048)
+   certificate = OpenSSL::X509::Certificate.new
+   certificate.version = 2
+   certificate.serial = OpenSSL::BN.rand(64)
+   certificate.subject = certificate.issuer = OpenSSL::X509::Name.new([["CN", NAME]])
+   certificate.public_key = key.public_key
+   certificate.not_before = Time.now - 86_400
+   certificate.not_after = Time.now + (20 * 365 * 86_400)
+   certificate.sign(key, OpenSSL::Digest.new("SHA256"))
+   OpenSSL::PKCS7.sign(certificate, key, xml, [], OpenSSL::PKCS7::BINARY).to_der
+end
+
+def validate(output)
+   signed = OpenSSL::PKCS7.new(File.binread(output))
+   abort "font-profile: #{output} has a broken signature" unless signed.verify([], OpenSSL::X509::Store.new, nil, OpenSSL::PKCS7::NOVERIFY)
+   document = REXML::Document.new(signed.data)
+   actual = REXML::XPath.match(document, "/plist/dict/array/dict").length
+   abort "font-profile: #{output} contains #{actual} payloads instead of 12" unless actual == FACES.length
+end
+
+abort "font-profile: missing #{SOURCE}" unless File.file?(SOURCE)
+
+Dir.mktmpdir("discofont-3000-profile-") do |directory|
+   fonts = FACES.to_h do |face, (weight, slant)|
+      instance = File.join(directory, "#{face}-instance.ttf")
+      font = File.join(directory, "#{face}.ttf")
+      command = ["fonttools", "varLib.instancer", "-q", "--static", "--no-recalc-timestamp", "-o", instance, SOURCE, "wght=#{weight}", "wdth=100", "slnt=#{slant}"]
+      abort "font-profile: TrueType instancing failed for #{face}" unless system(*command)
+      rename(instance, font, face, weight, slant)
+      variable = tables(font) & ["fvar", "gvar", "HVAR", "MVAR", "avar"]
+      abort "font-profile: #{face} remained variable: #{variable.join(", ")}" unless variable.empty?
+      abort "font-profile: #{face} lacks glyf outlines" unless tables(font).include?("glyf")
+      [face, font]
+   end
+
+   FileUtils.mkdir_p(OUTPUT)
+   output = File.join(OUTPUT, "#{NAME}.mobileconfig")
+   temporary = "#{output}.#{Process.pid}.part"
+   File.binwrite(temporary, sign(profile(fonts)))
+   File.chmod(0o644, temporary)
+   File.rename(temporary, output)
+   validate(output)
+   puts "font-profile: #{output} (#{File.size(output)} bytes)"
+end

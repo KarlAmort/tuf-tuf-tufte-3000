@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Builds obsidian/checker.data.js, the Markdown checker as WebAssembly, from crystal/src/wasm.cr
+set -euo pipefail
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+cache=${TUF_WASM_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/tuf-wasm}
+
+case "$(uname -s)-$(uname -m)" in
+   Linux-x86_64)
+      sdk=(x86_64-linux 92848e3c1e3ba924d88489232ab916af7e7ff143ae9dd5f0e437ee0ba4e88d72)
+      binaryen=(x86_64-linux 2dc9c7813f5375db93d96ead4b78222fcc3e2677bbb832297af4797782a37489) ;;
+   Darwin-arm64)
+      sdk=(arm64-macos 257b6c4cf1fa06006418c59e7c53a5ccf7d7020a8f18698ddef5550c17db3109)
+      binaryen=(arm64-macos ad66da82ac13f163e424b1643f16c6dfcccc98b5966296b43e52d3cab04f84a8) ;;
+   *) echo "markdown-wasm: no pinned toolchain for $(uname -sm)" >&2; exit 1 ;;
+esac
+
+# fetch NAME SHA256 URL: unpacked once into its own directory
+fetch() {
+   [[ -d $cache/$1 ]] && return
+   mkdir -p "$cache"
+   local stage; stage=$(mktemp -d "$cache/.$1.XXXXXX")
+   curl -fsSL "$3" -o "$stage/archive"
+   python3 -I -c 'import hashlib, sys; sys.exit(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest() != sys.argv[2])' "$stage/archive" "$2" || { echo "markdown-wasm: $1 has the wrong checksum" >&2; exit 1; }
+   mkdir "$stage/files"
+   tar xzf "$stage/archive" -C "$stage/files" --strip-components=1
+   mv "$stage/files" "$cache/$1"
+   rm -r "$stage"
+}
+# PCRE2 and libyaml are the versions the native binary links, so that Unicode tables and messages agree
+fetch wasi-sdk-35 "${sdk[1]}" "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-35/wasi-sdk-35.0-${sdk[0]}.tar.gz"
+fetch binaryen-133 "${binaryen[1]}" "https://github.com/WebAssembly/binaryen/releases/download/version_133/binaryen-version_133-${binaryen[0]}.tar.gz"
+fetch pcre2-10.50 6b82c13aec938cc8187e31d067277160ebd2262524c3ecd2dbf392511d623e4d https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.50/pcre2-10.50.tar.gz
+fetch libyaml-0.2.7 0c39256b8be0fc689f5c7bfdea1bc9f3fb1fd648468fd3cc6fd375e09ffb6f13 https://github.com/yaml/libyaml/releases/download/0.2.7/yaml-0.2.7.tar.gz
+
+clang=$cache/wasi-sdk-35/bin/clang
+pcre=$cache/pcre2-10.50/src
+yaml=$cache/libyaml-0.2.7
+work=$(mktemp -d "$cache/.build.XXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+cd "$work"
+
+cp "$pcre/config.h.generic" config.h
+cp "$pcre/pcre2.h.generic" pcre2.h
+cp "$pcre/pcre2_chartables.c.dist" pcre2_chartables.c
+for name in auto_possess chkdint compile compile_cgroup compile_class config context error extuni find_bracket jit_compile match match_data match_next newline ord2utf pattern_info script_run string_utils study substring tables ucd valid_utf xclass; do
+   echo "$pcre/pcre2_$name.c"
+done > sources
+flags=(--target=wasm32-wasip1 -Oz -DNDEBUG)
+"$clang" "${flags[@]}" -w -c -DHAVE_CONFIG_H -DSUPPORT_UNICODE -DPCRE2_CODE_UNIT_WIDTH=8 -DPCRE2_STATIC -I. -I"$pcre" pcre2_chartables.c $(<sources)
+"$clang" "${flags[@]}" -w -c -DYAML_VERSION_STRING='"0.2.7"' -DYAML_VERSION_MAJOR=0 -DYAML_VERSION_MINOR=2 -DYAML_VERSION_PATCH=7 -DYAML_DECLARE_STATIC -I"$yaml/include" "$yaml"/src/{api,parser,reader,scanner}.c
+
+# The C library of this machine says how wide a character is; the one in the module would differ
+cat > widths.cr <<'CR'
+lib LibC
+  fun setlocale(category : Int32, locale : UInt8*) : UInt8*
+  fun wcwidth(char : UInt32) : Int32
+end
+LibC.setlocale({{ flag?(:darwin) ? 2 : 0 }}, {{ flag?(:darwin) ? "en_US.UTF-8" : "C.UTF-8" }})
+puts "static const int widths[][3] = {"
+(0_u32..0x10FFFF_u32).chunk { |char| Math.max(0, LibC.wcwidth(char)) }.each { |width, all| puts "{#{all.first},#{all.last},#{width}}," unless width == 1 }
+puts "};"
+CR
+crystal run widths.cr > widths.h
+"$clang" "${flags[@]}" -c -I. "$root/crystal/wasm.c" -o host.o
+
+# Execution contexts have no event loop on WASI: without_mt. Every note gets a fresh memory: gc_none.
+crystal build --release --no-debug --cross-compile --target wasm32-wasi -Dwithout_mt -Dwithout_main -Dwithout_iconv -Dgc_none \
+   --emit llvm-bc "$root/crystal/src/wasm.cr" -o markdown > /dev/null
+rm -f markdown.wasm markdown.o
+"$clang" "${flags[@]}" -Wno-override-module -mllvm -enable-emscripten-cxx-exceptions -c markdown.bc -o markdown.o
+
+"$clang" --target=wasm32-wasip1 -nostartfiles -Wl,--no-entry,--gc-sections,--strip-all,--allow-undefined,--stack-first,-z,stack-size=1048576 \
+   -Wl,--export=tuf_start,--export=tuf_run,--export=tuf_thrown,--export=setThrew,--export=malloc,--export=__stack_pointer,--export-table *.o -o linked.wasm
+"$cache/binaryen-133/bin/wasm-opt" -Oz --enable-bulk-memory --enable-sign-ext --enable-nontrapping-float-to-int --enable-mutable-globals --enable-multivalue --enable-reference-types --strip-debug --strip-producers --strip-target-features linked.wasm -o checker.wasm
+node - "$root/obsidian/checker.data.js" <<'JS'
+const { readFileSync, writeFileSync } = require("node:fs");
+const { gzipSync } = require("node:zlib");
+const wasm = readFileSync("checker.wasm");
+const gzip = gzipSync(wasm, { level: 9 });
+writeFileSync(process.argv[2], `/* generated by script/markdown-wasm */\nexport default "${gzip.toString("base64")}";\n`);
+console.log(`checker.wasm: ${wasm.length} bytes, gzip ${gzip.length}, base64 ${gzip.toString("base64").length}`);
+JS

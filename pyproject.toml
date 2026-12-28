@@ -1,0 +1,9 @@
+# discofont-3000/font-profile and its test call `fonttools`: `uv run bundle exec rake test`
+[project]
+name = "tuf-tuf-tufte-3000"
+version = "3002.0.0"
+requires-python = ">=3.10"
+dependencies = ["fonttools[woff]"]
+
+[tool.uv]
+package = false

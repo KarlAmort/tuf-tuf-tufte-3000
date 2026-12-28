@@ -1,0 +1,113 @@
+#!/usr/bin/env node
+// Measure the spacing of the rendered specimen in millimetres, against the page of Tufte the layout is taken from.
+//
+//    PLAYWRIGHT=/path/to/playwright-core script/measure [http://127.0.0.1:9222]
+//
+// The address is a running Chromium with remote debugging; without one Playwright starts its own. Leaves 1 if anything is off by
+// more than the tolerance beside it.
+const { execFileSync } = require("node:child_process");
+const { createServer } = require("node:http");
+const { readFile } = require("node:fs/promises");
+const { extname, join, normalize } = require("node:path");
+const { chromium } = require(process.env.PLAYWRIGHT || "playwright");
+
+const root = join(__dirname, "..");
+const TYPES = { ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript", ".html": "text/html", ".json": "application/json", ".woff2": "font/woff2" };
+const BOOK = { text: 103.9, gutter: 10.9, margin: 50.5 };
+
+const measure = book => {
+   const mm = pixels => pixels * 25.4 / 96;
+   const box = element => element.getBoundingClientRect();
+   const body = document.querySelector(".doc-body");
+   const paragraph = [...body.querySelectorAll(":scope > p, :scope > section > p")].find(element => element.textContent.length > 60);
+   const text = box(paragraph);
+   const line = parseFloat(getComputedStyle(paragraph).lineHeight);
+   const rows = [["text column", mm(text.width)], ["line", mm(line)]];
+   const probe = document.createElement("span");
+   probe.style.cssText = "position:absolute;visibility:hidden;inline-size:1ch";
+   paragraph.append(probe);
+   rows.push(["one letter", mm(box(probe).width)]);
+   probe.remove();
+   const note = [...document.querySelectorAll(".sidenote, .marginnote, .note, [role=note]")].find(element => box(element).width > 0 && box(element).left > text.right);
+   if (note) {
+      const scale = book.text / text.width;
+      rows.push(["gutter, on the book's scale", (box(note).left - text.right) * scale, book.gutter, 0.5], ["margin, on the book's scale", box(note).width * scale, book.margin, 0.5]);
+      // an empty inline block stands on the baseline
+      const baseline = (parent, before) => {
+         const mark = document.createElement("span");
+         mark.style.cssText = "display:inline-block;inline-size:0;block-size:0";
+         parent.insertBefore(mark, before);
+         const { bottom } = box(mark);
+         mark.remove();
+         return bottom;
+      };
+      const off = [...document.querySelectorAll('a[role="doc-noteref"][aria-describedby]')].flatMap(sign => {
+         const own = document.getElementById(sign.getAttribute("aria-describedby"));
+         // the second note of a line stands below the first
+         return !own || box(own).left < text.right || own.previousElementSibling?.matches("aside") ? [] : [mm(Math.abs(baseline(own, own.firstChild) - baseline(sign.parentElement, sign.nextSibling)))];
+      });
+      if (off.length) rows.push(["baseline of a note to that of its line", Math.max(...off), 0, 0.3, Math.max(...off) - Math.min(...off), off.length]);
+   }
+   for (const [name, selector] of [["film", ".embed-video .letters"], ["map", ".place .letters"]]) {
+      const letters = document.querySelector(selector);
+      if (!letters) continue;
+      const style = getComputedStyle(letters);
+      const pen = document.createElement("canvas").getContext("2d");
+      pen.font = `${style.fontSize} ${style.fontFamily}`;
+      const [across, down] = [pen.measureText("@".repeat(72)).width / 72, parseFloat(style.lineHeight)];
+      rows.push([`${name}: 72 letters`, mm(across * 72)], [`${name}: beyond the column`, Math.max(0, mm(across * 72 - box(letters.closest("figure")).width)), 0, 0.5], [`${name}: height of a letter to its width`, down / across, 2, 0.05]);
+   }
+   // from the ink of one block to the ink of the next
+   const blocks = [...body.querySelectorAll(":scope > *, :scope > section > *")].filter(element => !element.matches("section") && box(element).height && getComputedStyle(element).position !== "absolute");
+   const gaps = {};
+   for (let at = 1; at < blocks.length; at += 1) {
+      const [a, b] = [blocks[at - 1], blocks[at]];
+      const pair = `${a.localName}${a.className ? `.${String(a.className).split(" ")[0]}` : ""} → ${b.localName}${b.className ? `.${String(b.className).split(" ")[0]}` : ""}`;
+      (gaps[pair] ??= []).push(mm(box(b).top - box(a).bottom));
+   }
+   // what stands in the margin is out of the flow; all else keeps to quarters of a line
+   for (const [pair, found] of Object.entries(gaps)) {
+      if (pair.includes("aside.")) continue;
+      const quarter = mm(line) / 4;
+      const worst = Math.max(...found.map(gap => Math.abs(gap / quarter - Math.round(gap / quarter)) * quarter));
+      rows.push([pair, found[0], found[0] + worst, 0.3, Math.max(...found) - Math.min(...found), found.length]);
+   }
+   rows.push(["page wider than the screen", Math.max(0, mm(document.documentElement.scrollWidth - innerWidth)), 0, 0.3]);
+   return rows;
+};
+
+(async () => {
+   const specimen = execFileSync("bundle", ["exec", "ruby", "transform", process.env.SPECIMEN || "obsidian/specimen.md"], { cwd: root });
+   const server = createServer(async (request, response) => {
+      const path = normalize(decodeURIComponent(new URL(request.url, "http://localhost").pathname));
+      const body = path === "/specimen.html" ? specimen : await readFile(join(root, path)).catch(() => null);
+      response.writeHead(body ? 200 : 404, { "content-type": TYPES[extname(path)] || "application/octet-stream" });
+      response.end(body);
+   });
+   await new Promise(done => server.listen(0, "127.0.0.1", done));
+   const browser = await (process.argv[2] ? chromium.connectOverCDP(process.argv[2]) : chromium.launch());
+   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+   const page = await context.newPage();
+   let off = 0;
+   try {
+      for (const [name, width, media] of [["desktop, 1440 px", 1440, "screen"], ["telephone, 390 px", 390, "screen"], ["print, A4 without 15 mm borders", 680, "print"]]) {
+         await page.setViewportSize({ width, height: 900 });
+         await page.emulateMedia({ media });
+         await page.goto(`http://127.0.0.1:${server.address().port}/specimen.html`);
+         await page.evaluate(() => document.fonts.ready);
+         await page.waitForTimeout(500);
+         console.log(`\n${name}`);
+         for (const [what, found, wanted, tolerance, spread, times] of await page.evaluate(measure, BOOK)) {
+            const wrong = wanted !== undefined && wanted !== null && Math.abs(found - wanted) > tolerance;
+            if (wrong) off += 1;
+            console.log(`${wrong ? "✗" : " "} ${what.padEnd(44)} ${found.toFixed(1).padStart(6)}${wanted === undefined || wanted === null ? "" : `   wanted ${Number(wanted.toFixed(1))} ± ${tolerance.toFixed(1)}`}${times > 1 ? `   ${times} times, within ${spread.toFixed(1)}` : ""}`);
+         }
+         if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `measure-${width}.png`), fullPage: true });
+      }
+   } finally {
+      await context.close();
+      server.close();
+   }
+   console.log(off ? `\n${off} off` : "\nall within tolerance");
+   process.exit(off ? 1 : 0);
+})();

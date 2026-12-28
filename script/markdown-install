@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+# One installation for the canonical account, shared by every checkout and gem.
+store=${XDG_DATA_HOME:-$HOME/.local/share}/house-markdown
+mkdir -p "$store"
+exec 9>"$store/install.lock"
+flock 9
+stage=$(mktemp -d "$store/.build.XXXXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+crystal build --release "$root/crystal/src/markdown.cr" -o "$stage/markdown"
+"$stage/markdown" --version
+chmod 755 "$stage/markdown"
+mv -f -- "$stage/markdown" "$store/markdown"
+printf '%s\n' "$root" > "$store/source"
+# PATH and old gem entry points are launchers to this same installation.
+bin=${XDG_BIN_HOME:-$HOME/.local/bin}
+mkdir -p "$bin"
+ln -sfn "$store/markdown" "$bin/markdown"
+if [[ -n ${GEM_HOME:-} && -d $GEM_HOME ]]; then
+   while IFS= read -r -d '' launcher; do
+      cp -- "$root/markdown" "$launcher"
+   done < <(find "$GEM_HOME" -type f -path '*/tuf-tuf-tufte-3000*/markdown' -print0)
+fi
+printf 'Installed %s\n' "$store/markdown"

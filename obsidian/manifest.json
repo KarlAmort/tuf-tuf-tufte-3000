@@ -1,0 +1,7 @@
+{
+  "name": "tuf-tuf-tufte-3000",
+  "version": "3002.0.0",
+  "minAppVersion": "1.13.0",
+  "author": "Karl Amort",
+  "authorUrl": "https://github.com/KarlAmort/tuf-tuf-tufte-3000"
+}

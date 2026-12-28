@@ -1,0 +1,1189 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# The only contract-markdown → contract-HTML path. `fragment` returns the
+# document body; `page` adds the shell. Refusals raise so server callers can
+# recover, while the command at the bottom turns them into an exit status.
+
+require "cgi"
+require "json"
+require "kramdown"
+require "kramdown-parser-gfm"
+require "open3"
+require "psych"
+require "uri"
+
+# Validates the Markdown contract and emits semantic HTML.
+module TufTufTufte
+   class Error < StandardError
+   end
+
+   # kramdown reads the house elements like any other inline HTML; this converter writes what they become.
+   # An aside cannot stand inside a paragraph, so it leaves a mark there and follows the block.
+   class Notes < Kramdown::Converter::Html
+      ELEMENTS = %w[note side new-thought page].freeze
+      ELEMENTS.each do |name|
+         Kramdown::Parser::Html::Constants::HTML_SPAN_ELEMENTS << name
+         Kramdown::Parser::Html::Constants::HTML_CONTENT_MODEL[name] = :span
+         Kramdown::Parser::Html::Constants::HTML_ELEMENT[name] = true
+      end
+
+      def self.render(source)
+         document = Kramdown::Document.new(source, input: "GFM", auto_ids: true, hard_wrap: false, syntax_highlighter: nil)
+         converter = new(document.root, document.options)
+         [ converter.convert(document.root), converter.asides ]
+      end
+
+      def asides = @asides ||= []
+
+      def convert_html_element(element, indent)
+         case element.value
+         when "note"
+            id = "sn-#{@notes = @notes.to_i + 1}"
+            number = @notes
+            %(<a class="sn" aria-label="note #{number}" id="r-#{id}" href="##{id}" role="doc-noteref" aria-describedby="#{id}"></a>#{aside(%(<aside class="note" id="#{id}" role="doc-footnote">#{inner(element, indent)}</aside>))})
+         when "side" then aside(%(<aside class="sidenote">#{inner(element, indent)}</aside>))
+         when "page" then page(element.attr.fetch("n"), inner(element, indent))
+         else super
+         end
+      end
+
+      private
+
+      def aside(html)
+         asides << html
+         "§§ASIDE#{asides.length - 1}§§"
+      end
+
+      def page(number, folio)
+         label = folio.empty? ? "Scan page #{number}" : "Printed page #{folio} (scan page #{number})"
+         %(<span class="pagebreak" id="page-#{number}" role="doc-pagebreak" aria-label="#{label}" data-page="#{number}"#{%( data-folio="#{folio}") unless folio.empty?}>#{folio.empty? ? number : folio}</span>)
+      end
+   end
+
+   # The native runner is the only installed rules authority.
+   RUNNER = File.join(ENV.fetch("XDG_DATA_HOME", File.join(Dir.home, ".local", "share")), "house-markdown", "markdown")
+   registry, error, status = Open3.capture3(RUNNER, "--rules")
+   raise Error, "transform: native Markdown registry unavailable: #{error}" unless status.success?
+
+   RULES = JSON.parse(registry.force_encoding(Encoding::UTF_8)).fetch("schema").freeze
+
+   EMBED_READING_KEYS = RULES.fetch("embed_reading_keys").freeze
+   AUTOMATON_COLUMNS = RULES.fetch("automaton_columns").freeze
+   PIPELINE_NODE_TEXT = RULES.fetch("pipeline_node_text").freeze
+   PIPELINE_LEAF_KEYS = RULES.fetch("pipeline_leaf_keys").freeze
+   PIPELINE_OBSERVATION_TEXT = RULES.fetch("pipeline_observation_text").freeze
+   PIPELINE_STATUSES = RULES.fetch("pipeline_statuses").freeze
+   PROMPT_PIECE_TEXT = RULES.fetch("prompt_piece_text").freeze
+
+   SRC = __dir__
+   CHART_TYPES = RULES.fetch("chart_types").freeze
+   COLOR_TOKENS = RULES.fetch("color_tokens").freeze
+   PIPELINE_KINDS = RULES.fetch("pipeline_kinds").freeze
+   PIPELINE_VIEWS = RULES.fetch("pipeline_views").freeze
+   AUTOMATON_ROLES = RULES.fetch("automaton_roles").freeze
+   SIMULATION_SHAPES = RULES.fetch("simulation_shapes").freeze
+   SIMULATION_PARTS = RULES.fetch("simulation_parts").freeze
+   EMBED_KINDS = RULES.fetch("embed_kinds").freeze
+   EMBED_TEXT_KINDS = RULES.fetch("embed_text_kinds").freeze
+   CONTROL_KINDS = RULES.fetch("control_kinds").freeze
+   CONTROL_KEYS = RULES.fetch("control_keys").freeze
+   MARKDOWN_VERSION = RULES.fetch("markdown_version")
+   # The envelope a published library work carries: provenance, identifiers, extent. Scalars or lists of scalars.
+   LIBRARY_META_KEYS = RULES.fetch("library_meta_keys").freeze
+   DOCUMENT_META_KEYS = RULES.fetch("document_meta_keys").freeze
+   PIPELINE_META_KEYS = RULES.fetch("pipeline_meta_keys").freeze
+   PIPELINE_REQUIRED = RULES.fetch("pipeline_required").freeze
+   PIPELINE_RECORDS = RULES.fetch("pipeline_records").freeze
+   PIPELINE_OBJECTS = RULES.fetch("pipeline_objects").freeze
+   PIPELINE_LISTS = RULES.fetch("pipeline_lists").freeze
+   EDITIONS = Dir.glob(File.join(SRC, "editions", "*.css")).map { |file| File.basename(file, ".css") }.freeze
+   KATEX = File.join(SRC, "node_modules", "katex", "dist", "katex.js")
+   PRETTIER = File.join(SRC, "node_modules", "prettier", "index.mjs")
+   KATEX_RENDER = 'const katex=require(process.argv[1]);process.stdout.write(katex.renderToString(process.argv[2],{displayMode:true,output:"mathml",throwOnError:true,strict:"error"}))'
+
+   module_function
+
+   def boolean?(value)
+      [true, false].include?(value)
+   end
+
+   def formatted_page(source)
+      script = 'const p=await import(process.argv[1]);let input="";process.stdin.setEncoding("utf8");for await(const chunk of process.stdin)input+=chunk;const html=await p.format(input,{parser:"html",tabWidth:3,printWidth:2000});await new Promise(resolve=>process.stdout.write(html,resolve));'
+      raise Error, "transform: HTML formatter missing — run npm install" unless File.file?(PRETTIER)
+
+      html, error, status = Open3.capture3("node", "--input-type=module", "-e", script, PRETTIER, stdin_data: page(source).sub("<!DOCTYPE html>", "<!doctype html>"))
+      raise Error, "transform: HTML formatting failed: #{error.strip}" unless status.success? && html.end_with?("</html>\n")
+
+      html
+   end
+
+   def h(value)
+      CGI.escapeHTML(value.to_s)
+   end
+
+   def heading_id(value)
+      value.match?(/\A[A-Za-z]/) ? value : "section-#{value}"
+   end
+
+   def heading_link(value)
+      value.start_with?("#") ? "##{heading_id(value.delete_prefix("#"))}" : value
+   end
+
+   # What makes a source unrenderable, with its line; layout rules are left out.
+   def check(source)
+      output, errors, = Open3.capture3(RUNNER, "--contract", "--json", stdin_data: source)
+      JSON.parse(output.force_encoding(Encoding::UTF_8)).fetch("diagnostics")
+   rescue JSON::ParserError
+      raise Error, "transform: native Markdown runner failed: #{errors}"
+   end
+
+   def validate(source)
+      messages = check(source).map { |row| row.fetch("message") }
+      raise Error, "transform: #{messages.join("; ")}" unless messages.empty?
+   end
+
+   def front_matter(source)
+      source = source.to_s.dup.force_encoding("UTF-8")
+      validate(source)
+      metadata(source)
+   end
+
+   def envelope(meta)
+      output, errors, status = Open3.capture3(RUNNER, "--toml-stdin", stdin_data: JSON.generate(meta))
+      raise Error, "transform: invalid metadata: #{errors} #{output}" unless status.success?
+
+      output.force_encoding(Encoding::UTF_8)
+   end
+
+   def metadata(source)
+      output, errors, status = Open3.capture3(RUNNER, "--metadata-stdin", stdin_data: source)
+      raise Error, "transform: invalid front matter: #{errors} #{output}" unless status.success?
+
+      envelope = JSON.parse(output.force_encoding(Encoding::UTF_8))
+      meta = envelope.fetch("metadata")
+      if meta.key?("source_type")
+         (PIPELINE_RECORDS + PIPELINE_OBJECTS + PIPELINE_LISTS).each do |key|
+            value = meta[key]
+            meta[key] = JSON.parse(value) if value.is_a?(String) && value.start_with?("{", "[")
+         end
+      end
+      [meta, envelope.fetch("body")]
+   rescue Psych::Exception => e
+      raise Error, "transform: invalid front matter: #{e.message.lines.first.strip}"
+   end
+
+   def fragment(source)
+      _, body = front_matter(source)
+      contract_html(body)
+   end
+
+   def parse_json(json, kind)
+      JSON.parse(json)
+   rescue JSON::ParserError => e
+      raise Error, "transform: invalid #{kind} JSON: #{e.message.lines.first.strip}"
+   end
+
+   def require_array(data, key, _kind)
+      data[key]
+   end
+
+   def control_data(kind, body)
+      parse_json(body, kind)
+   end
+
+   def control_id(name)
+      value = name.to_s
+
+      "control-#{value}"
+   end
+
+   def control_label(data, _kind)
+      data["label"].to_s.strip
+   end
+
+   def bool_attr(data, key)
+      value = data[key]
+
+      value ? " #{key}" : ""
+   end
+
+   def shortcut_choices
+      path = File.join(SRC, "shortcuts", "choices.json")
+      raise Error, "transform: shortcut choices are missing — run rake build" unless File.file?(path)
+
+      @shortcut_choices ||= JSON.parse(File.read(path, encoding: "UTF-8"))
+   end
+
+   def top_shortcut(action, item = nil)
+      noun = item.to_s.strip
+
+      top = shortcut_choices[action]
+      target = [action, noun].reject(&:empty?).join("/")
+      raise Error, "transform: button action #{target.inspect} is absent from shortcuts/choices.json" unless top
+
+      top
+   end
+
+   def aria_shortcut(shortcut)
+      shortcut.gsub("⌘", "Meta+").gsub("⌥", "Alt+").gsub("⌃", "Control+").gsub("⇧", "Shift+").delete_suffix("+")
+   end
+
+   def link_uri!(value)
+      uri = URI.parse(value.to_s)
+      uri.scheme.nil? || ["http", "https", "mailto"].include?(uri.scheme.downcase)
+
+      value.to_s
+   rescue URI::InvalidURIError
+      raise Error, "transform: invalid button URI #{value}"
+   end
+
+   def option_rows(options, selected, _kind)
+      options.map do |option|
+         value = option["value"].to_s
+         label = option["label"].to_s
+
+         [value, label, value == selected.to_s]
+      end
+   end
+
+   def control_html(kind, body)
+      data = control_data(kind, body)
+      if kind == "button"
+         action = data["action"].to_s
+         shortcut = top_shortcut(action, data["item"])
+         label = data["label"].to_s.strip
+         label = [action, data["item"]].compact.join(" ") if label.empty?
+         uri = link_uri!(data.fetch("uri", "#"))
+         item = data["item"] ? %( data-item="#{h(data["item"])}") : ""
+         return %(<a class="control-button" href="#{h(uri)}" data-action="#{h(action)}"#{item} data-shortcut="#{h(shortcut)}" aria-keyshortcuts="#{h(aria_shortcut(shortcut))}"><span>#{h(label)}</span><kbd>#{h(shortcut)}</kbd></a>)
+      end
+      if kind == "disclosure"
+         summary = data["summary"].to_s.strip
+
+         return %(<details#{bool_attr(data, "open")}><summary>#{h(summary)}</summary><p>#{h(data["body"])}</p></details>)
+      end
+
+      name = data["name"].to_s
+      id = control_id(name)
+      label = control_label(data, kind)
+      value = data["value"]
+      case kind
+      when "textfield", "search"
+         type = kind == "search" ? "search" : data.fetch("type", "text").to_s
+
+         shortcut = kind == "search" ? %( aria-keyshortcuts="/") : ""
+         pair = %(<label for="#{id}">#{h(label)}</label><input id="#{id}" name="#{h(name)}" type="#{h(type)}" value="#{h(value)}"#{shortcut}#{bool_attr(data, "required")}>)
+         kind == "search" ? %(<search>#{pair}</search>) : pair
+      when "textarea"
+         %(<label for="#{id}">#{h(label)}</label><textarea id="#{id}" name="#{h(name)}"#{bool_attr(data, "required")}>#{h(value)}</textarea>)
+      when "select"
+         options = option_rows(data["options"], value, kind).map { |v, text, chosen| %(<option value="#{h(v)}"#{" selected" if chosen}>#{h(text)}</option>) }.join
+         %(<label for="#{id}">#{h(label)}</label><select id="#{id}" name="#{h(name)}"#{bool_attr(data, "required")}>#{options}</select>)
+      when "choice"
+         type = data["type"].to_s
+
+         options = option_rows(data["options"], value, kind).each_with_index.map do |(v, text, chosen), index|
+            option_id = "#{id}-#{index + 1}"
+            %(<label class="choice"><input id="#{option_id}" name="#{h(name)}" type="#{type}" value="#{h(v)}"#{" checked" if chosen}#{bool_attr(data, "required")}>#{h(text)}</label>)
+         end.join
+         %(<fieldset class="choices"><legend>#{h(label)}</legend>#{options}</fieldset>)
+      when "range"
+         attrs = ["min", "max", "step", "value"].filter_map { |key| %( #{key}="#{h(data[key])}") if data.key?(key) }.join
+         %(<label for="#{id}">#{h(label)}</label><output for="#{id}">#{h(value)}</output><input id="#{id}" name="#{h(name)}" type="range"#{attrs}>)
+      when "meter", "progress"
+         attrs = CONTROL_KEYS[kind].drop(2).filter_map { |key| %( #{key}="#{h(data[key])}") if data.key?(key) }.join
+         %(<label for="#{id}">#{h(label)}</label><#{kind} id="#{id}"#{attrs}>#{h(value)}</#{kind}>)
+      when "output"
+         %(<label for="#{id}">#{h(label)}</label><output id="#{id}" name="#{h(name)}">#{h(value)}</output>)
+      end
+   end
+
+   def require_caption(caption, _kind)
+      caption
+   end
+
+   def json_script(data)
+      JSON.generate(data).gsub("<", "\\u003c").gsub(">", "\\u003e").gsub("&", "\\u0026")
+   end
+
+   def embed_figure(json)
+      data = parse_json(json, "embed")
+      kind = data.fetch("kind")
+      uri = data["uri"]
+      local = data["local"]
+      original = data.fetch("original")
+      representations = data.fetch("representations", [])
+
+      label = original["caption"] || original["label"] || original["alt"] || uri || "embedded #{kind}"
+      dimensions = ["width", "height"].filter_map do |axis|
+         value = original["attributes"].is_a?(Hash) ? original["attributes"][axis] : nil
+         next unless value.to_s.match?(/\A[1-9]\d*\z/)
+
+         %( #{axis}="#{value}")
+      end.join
+      media = case kind
+              when "image"
+                 local ? %(<img src="#{h(local)}" alt="#{h(original["alt"].to_s)}"#{dimensions} loading="lazy">) : nil
+              when "video"
+                 local ? %(<video controls src="#{h(local)}" aria-label="#{h(label)}"></video>) : nil
+              when "audio"
+                 local ? %(<audio controls src="#{h(local)}" aria-label="#{h(label)}"></audio>) : nil
+              end
+      media ||= %(<a href="#{h(uri)}">#{h(uri || label)}</a>)
+      readings = representations.map do |reading|
+         lang = reading["lang"] ? %( lang="#{h(reading["lang"])}") : ""
+         content = reading["text"] || "Unavailable: #{reading["error"]}"
+         %(<section class="embed-representation" data-kind="#{h(reading["kind"])}" data-source="#{h(reading["source"])}"#{lang}><pre>#{h(content)}</pre></section>)
+      end.join("\n")
+      provenance = ["id", "classes", "attributes", "element", "alt", "label", "text"].filter_map do |key|
+         value = original[key]
+         %(<dt>#{h(key)}</dt><dd><code>#{h(value.is_a?(String) ? value : JSON.generate(value))}</code></dd>) if value
+      end.join
+      <<~HTML.strip
+         <figure class="embed embed-#{h(kind)}">
+            #{media}
+            #{readings}
+            <dl class="embed-original">#{provenance}</dl>
+            <figcaption>#{h(label)}#{%( — <a href="#{h(uri)}">source</a>) if uri}</figcaption>
+         </figure>
+      HTML
+   end
+
+   def mathml(source)
+      raise Error, "transform: math renderer missing — run npm install" unless File.file?(KATEX)
+
+      output, error, status = Open3.capture3("node", "-e", KATEX_RENDER, KATEX, source)
+      raise Error, "transform: invalid math: #{error.lines.first.to_s.strip}" unless status.success?
+
+      output.strip
+   end
+
+   def figure_data(headers, rows, label)
+      head = headers.map { |header| "<th scope=\"col\">#{h(header)}</th>" }.join
+      body = rows.map do |row|
+         cells = row.map { |value| "<td>#{h(value)}</td>" }.join
+         "      <tr>#{cells}</tr>"
+      end.join("\n")
+      <<~HTML.strip
+         <div class="table-wrap">
+            <table class="figure-data" aria-label="#{h(label)} data">
+               <thead>
+                  <tr>#{head}</tr>
+               </thead>
+               <tbody>
+         #{indent_block(body, 3)}
+               </tbody>
+            </table>
+         </div>
+      HTML
+   end
+
+   def indent_block(markup, spaces = 3)
+      prefix = " " * spaces
+      markup.lines.map { |line| "#{prefix}#{line}" }.join.rstrip
+   end
+
+   def chart_rows(type, data)
+      case type
+      when "line"
+         series = require_array(data, "series", type)
+         rows = series.flat_map do |item|
+            item["points"].map do |point|
+               [item["name"], *point]
+            end
+         end
+         [["series", data["x"] || "x", data["y"] || "y"], rows]
+      when "dotdash"
+         rows = require_array(data, "points", type)
+
+         [[data["x"] || "x", data["y"] || "y"], rows]
+      when "slope"
+         columns = require_array(data, "columns", type)
+
+         rows = require_array(data, "rows", type).map do |row|
+            [row["name"], *row["values"]]
+         end
+         [["series", *columns], rows]
+      when "sparkline"
+         values = require_array(data, "values", type)
+         [["observation", "value"], values.each_with_index.map { |value, index| [index + 1, value] }]
+      when "bar", "pie"
+         items = data["items"] || data["slices"]
+
+         rows = items.map do |item|
+            [item["name"], item["value"]]
+         end
+         rows.sort_by! { |(_, value)| -value.to_f }
+         [["item", "value"], rows]
+      when "sankey"
+         nodes = require_array(data, "nodes", type)
+         name = lambda { |index|
+            node = nodes.fetch(index)
+            node.is_a?(Hash) ? node["name"] : node
+         }
+         rows = require_array(data, "links", type).map do |link|
+            link[3] || {}
+
+            [name.call(link[0]), name.call(link[1]), link[2]]
+         rescue IndexError, TypeError
+            raise Error, "transform: sankey link names a missing node"
+         end
+         [["from", "to", "value"], rows]
+      end
+   end
+
+   def chart_figure(type, caption, json)
+      caption = require_caption(caption, "chart:#{type}")
+      data = parse_json(json, "chart:#{type}")
+
+      headers, rows = chart_rows(type, data)
+      <<~HTML.strip
+         <figure class="chart" data-chart="#{type}">
+            <script type="application/json">#{json_script(data)}</script>
+            <div class="chart" role="img" aria-label="#{h(caption)}"></div>
+         #{indent_block(figure_data(headers, rows, caption))}
+            <figcaption>#{h(caption)}</figcaption>
+         </figure>
+      HTML
+   end
+
+   def automaton_figure(caption, json)
+      caption = require_caption(caption, "automaton")
+      data = parse_json(json, "automaton")
+      edges = data.fetch("edges")
+      rows = edges.map { |edge| AUTOMATON_COLUMNS.map { |key| edge[key].to_s } }
+      <<~HTML.strip
+         <figure class="automaton" data-automaton>
+            <script type="application/json">#{json_script(data)}</script>
+            <div class="automaton" role="img" aria-label="#{h(caption)}"></div>
+         #{indent_block(figure_data(AUTOMATON_COLUMNS, rows, caption))}
+            <figcaption>#{h(caption)}</figcaption>
+         </figure>
+      HTML
+   end
+
+   def simulation_presets(data)
+      data.fetch("presets")
+   end
+
+   def simulation_mermaid(presets)
+      lines = ["flowchart LR"]
+      presets.each_with_index do |preset, index|
+         mark = ->(node) { "s#{index}_#{node["id"].gsub(/[^0-9A-Za-z_]/, "_")}" }
+         label = ->(text) { text.tr('"', "'") }
+         lines << %(   subgraph s#{index}["#{label.call(preset["label"])}"])
+         preset["nodes"].each { |node| lines << %(      #{mark.call(node)}["#{label.call(node["label"])} #{node["scheme"]}"]) }
+         preset["nodes"].each_cons(2) { |from, to| lines << "      #{mark.call(from)} --> #{mark.call(to)}" }
+         lines << "      #{mark.call(preset["nodes"].last)} --> #{mark.call(preset["nodes"].first)}" if preset["shape"] == "circle"
+         lines << "   end"
+      end
+      lines.join("\n")
+   end
+
+   def simulation_figure(caption, json)
+      caption = require_caption(caption, "simulation")
+      data = parse_json(json, "simulation")
+
+      presets = simulation_presets(data)
+      rows = presets.map do |preset|
+         source = []
+         case preset["queries"]
+         when String then source << "live #{preset["queries"]}"
+         when Array then source << "live #{preset["queries"].size} queries"
+         end
+         source << "replay #{preset["replay"]}" if preset["replay"]
+         [preset["label"], preset["shape"],
+          preset["nodes"].map { |node| node["label"] }.join(" → "),
+          preset["nodes"].map { |node| node["scheme"] }.join(" → "),
+          (preset["warmup"].lines.find { |line| !line.start_with?("PREFIX") } || preset["warmup"].lines.first).strip,
+          preset["retain"].empty? ? "—" : preset["retain"].join(", "),
+          preset["prefetch"] ? "yes" : "no",
+          source.join(" · ")]
+      end
+      headers = ["preset", "shape", "nodes", "scheme", "warm-up", "retains", "prefetch", "source"]
+      <<~HTML.strip
+         <figure class="simulation" data-simulation>
+            <script type="application/json">#{json_script(data)}</script>
+            <div class="simulation"></div>
+            <pre class="mermaid">#{h(simulation_mermaid(presets))}</pre>
+         #{indent_block(figure_data(headers, rows, caption))}
+            <figcaption>#{h(caption)}</figcaption>
+         </figure>
+      HTML
+   end
+
+   def pipeline_figure(caption, json, pipelines)
+      caption = require_caption(caption, "pipeline")
+      data = parse_json(json, "pipeline")
+      if data["ref"]
+
+         source = pipelines[data["ref"]]
+
+         data = source.merge("focus" => data["focus"], "cut" => data["cut"] || source["cut"])
+      elsif data["id"]
+
+         pipelines[data["id"]] = data
+      end
+      nodes = require_array(data, "nodes", "pipeline")
+      edges = require_array(data, "edges", "pipeline")
+      nodes.map { |node| node["id"] }
+
+      nodes.each do |node|
+         node["section"] = heading_link(node["section"])
+      end
+      children = nodes.to_h { |node| [node["id"], nodes.select { |candidate| candidate["parent"] == node["id"] }] }
+      shape = lambda do |value, _edge|
+         value
+      end
+      nodes.each do |node|
+         if children[node["id"]].empty?
+
+            shape.call(node["input"], "input")
+            shape.call(node["output"], "output")
+         elsif PIPELINE_LEAF_KEYS.any? { |key| node.key?(key) }
+            raise Error, "transform: pipeline compound nodes derive input, operation, spec, and output from their leaves"
+         end
+         seen = [node["id"]]
+         parent = node["parent"]
+         while parent
+
+            seen << parent
+            parent = nodes.find { |candidate| candidate["id"] == parent }["parent"]
+         end
+      end
+      focus = data["focus"]
+
+      cuts = data["cuts"]
+
+      cut = data["cut"]
+
+      leaves = lambda do |node|
+         descendants = children[node["id"]]
+         descendants.empty? ? [node] : descendants.flat_map { |child| leaves.call(child) }
+      end
+      edge_text = lambda do |value|
+         "#{value["name"]}: #{value["kind"]}; #{value["dimensions"]}; extent #{value["extent"]}; range #{value["range"]}; e.g. #{value["sample"]}"
+      end
+      boundary = lambda do |node, side|
+         members = leaves.call(node)
+         side == "from" ? members.last["output"] : members.first["input"]
+      end
+      edge_specs = edges.map do |edge|
+         observations = edge["observations"]
+         observation = observations[cut] || observations["invariant"]
+
+         source = boundary.call(nodes.find { |node| node["id"] == edge["from"] }, "from")
+         target = boundary.call(nodes.find { |node| node["id"] == edge["to"] }, "to")
+         edge.merge("source" => source, "target" => target, "observation" => observation, "cut" => cut, "compatibility" => source["kind"] == target["kind"] ? "direct" : "refined")
+      end
+
+      data = data.merge("edge_specs" => edge_specs)
+      path = lambda do |node|
+         ancestors = []
+         cursor = node
+         while cursor
+            ancestors.unshift(cursor["label"])
+            cursor = nodes.find { |candidate| candidate["id"] == cursor["parent"] }
+         end
+         ancestors.join(" → ")
+      end
+      rows = nodes.map do |node|
+         members = leaves.call(node)
+         input = members.first["input"]
+         output = members.last["output"]
+         operation = children[node["id"]].empty? ? node["operation"] : "#{members.size} leaf operations"
+         spec = children[node["id"]].empty? ? node["spec"] : "derived: first input → last output"
+         [node["id"] == focus ? "→" : "", path.call(node), node["why"], edge_text.call(input), operation, spec, edge_text.call(output), PIPELINE_VIEWS.fetch(output["kind"]), node["status"]]
+      end
+      edge_rows = edge_specs.map do |edge|
+         observation = edge["observation"]
+         observed = "#{observation["magnitude"]} #{observation["unit"]}; extent #{observation["extent"]}; range #{observation["range"]}; e.g. #{observation["sample"]}"
+         encoding = "#{edge["source"]["kind"]} hue; log magnitude width; #{observation["status"]} pattern; directed"
+         [edge["from"], edge["to"], edge["data"], edge_text.call(edge["source"]), edge_text.call(edge["target"]), cuts[cut], observed, edge["compatibility"], encoding]
+      end
+      <<~HTML.strip
+         <figure class="pipeline" data-pipeline>
+            <script type="application/json">#{json_script(data)}</script>
+            <div class="pipeline" role="img" aria-label="#{h(caption)}"></div>
+         #{indent_block(figure_data(["now", "path", "why", "input", "operation", "spec", "output", "display", "status"], rows, caption))}
+         #{indent_block(figure_data(["from", "to", "data", "source", "target", "cut", "observed", "compatibility", "encoding"], edge_rows, "#{caption} edges"))}
+            <figcaption>#{h(caption)}</figcaption>
+         </figure>
+      HTML
+   end
+
+   def promptmap_figure(caption, jsonl, pipelines, section_prompts)
+      caption = require_caption(caption, "promptmap")
+      entries = jsonl.lines.map.with_index(1) do |line, number|
+         next if line.strip.empty?
+
+         parse_json(line, "promptmap line #{number}")
+      end.compact
+
+      entries.map { |entry| entry["id"] }
+
+      nodes = pipelines.values.flat_map { |pipeline| pipeline["nodes"] || [] }.to_h { |node| [node["id"], node] }
+      pipelines.values.flat_map { |pipeline| pipeline["edges"] || [] }.to_h { |edge| [edge["id"], edge] }
+      items = entries.map do |entry|
+         pieces = entry["pieces"].map.with_index(1) do |piece, number|
+            span = piece["span"]
+
+            piece_text = entry["text"][span[0]...span[1]]
+            target = case piece["was_bleibt"]
+                     when "self" then "#prompt-#{entry["id"]}"
+                     when /\Aprompt:(\d+)\z/
+                        prompt_id = Regexp.last_match(1).to_i
+
+                        "#prompt-#{prompt_id}"
+                     when /\Anode:(.+)\z/
+                        node = nodes[Regexp.last_match(1)]
+
+                        node["section"]
+                     when /\Aedge:(.+)\z/
+
+                        "#edge-#{Regexp.last_match(1)}"
+                     when /\A#[a-z0-9][a-z0-9-]*\z/ then heading_link(piece["was_bleibt"])
+                     else raise Error, "transform: promptmap was_bleibt must be self, prompt:ID, node:ID, edge:ID, or a local heading"
+                     end
+            label = piece["was_bleibt"] == "self" ? "its own ledger element" : piece["was_bleibt"]
+            quote = h(piece_text).gsub("\t", %(<span class="ws-tab" aria-label="tab">⇥</span>)).gsub("\n", "<br>")
+            <<~HTML.strip
+               <li id="prompt-#{entry["id"]}-piece-#{number}" data-was-bleibt="#{h(piece["was_bleibt"])}">
+                  <p><q>#{quote}</q> → <a href="#{h(target)}">#{h(label)}</a></p>
+                  <p>#{h(piece["why"])}</p>
+               </li>
+            HTML
+         end.join("\n")
+         text = h(entry["text"]).gsub("\t", %(<span class="ws-tab" aria-label="tab">⇥</span>)).gsub("\n", "<br>")
+         <<~HTML.strip
+            <li id="prompt-#{entry["id"]}">
+               <details>
+                  <summary>#{entry["id"]} → #{entry["pieces"].size} #{entry["pieces"].size == 1 ? "piece" : "pieces"}</summary>
+                  <blockquote><p>#{text}</p></blockquote>
+                  <ol class="prompt-pieces">
+            #{indent_block(pieces, 9)}
+                  </ol>
+               </details>
+            </li>
+         HTML
+      end.join("\n")
+      by_id = entries.to_h { |entry| [entry["id"], entry] }
+      resolve_sections = lambda do |was_bleibt, trail|
+         case was_bleibt
+         when /\Aprompt:(\d+)\z/
+            prompt_id = Regexp.last_match(1).to_i
+            next [] if trail.include?(prompt_id)
+
+            by_id.fetch(prompt_id)["pieces"].flat_map { |piece| resolve_sections.call(piece["was_bleibt"], trail + [prompt_id]) }
+         when /\Anode:(.+)\z/
+            [nodes.fetch(Regexp.last_match(1))["section"]]
+         when /\A#[a-z0-9][a-z0-9-]*\z/
+            [heading_link(was_bleibt)]
+         else
+            []
+         end
+      end
+      entries.each do |entry|
+         entry["pieces"].flat_map { |piece| resolve_sections.call(piece["was_bleibt"], [entry["id"]]) }.uniq.each do |section|
+            section_prompts[section] << entry["id"]
+         end
+      end
+      piece_count = entries.sum { |entry| entry["pieces"].size }
+      self_count = entries.count { |entry| entry["pieces"].all? { |piece| piece["was_bleibt"] == "self" } }
+      <<~HTML.strip
+         <figure class="promptmap">
+            <figcaption>#{h(caption)} — #{entries.size} prompts, #{piece_count} resolved pieces, #{self_count} self-contained history elements</figcaption>
+            <ol>
+         #{indent_block(items, 6)}
+            </ol>
+         </figure>
+      HTML
+   end
+
+   def map_figure(caption, json)
+      caption = require_caption(caption, "map")
+      data = parse_json(json, "map")
+      center = data["center"]
+
+      tracks = data.fetch("tracks", [])
+
+      profile = data.fetch("profile", [])
+
+      rows = [["longitude", center[0]], ["latitude", center[1]], ["zoom", data["zoom"]], ["style", data["style"]], ["tracks", tracks == "index" ? tracks : tracks.join(", ")], ["profile", profile.join(", ")]]
+      <<~HTML.strip
+         <figure class="map" data-map>
+            <script type="application/json">#{json_script(data)}</script>
+            <div class="map-frame" role="img" aria-label="#{h(caption)}"></div>
+         #{indent_block(figure_data(["property", "value"], rows, caption))}
+            <figcaption>#{h(caption)}</figcaption>
+         </figure>
+      HTML
+   end
+
+   def add_class(markup, name)
+      markup.sub(/\A<(figure|div)([^>]*)>/) do
+         tag = Regexp.last_match(1)
+         attrs = Regexp.last_match(2)
+         if attrs =~ /\bclass="([^"]*)"/
+            classes = Regexp.last_match(1).split
+            classes << name unless classes.include?(name)
+            attrs = attrs.sub(/\bclass="[^"]*"/, %(class="#{classes.join(" ")}"))
+         else
+            attrs = %( class="#{name}"#{attrs})
+         end
+         "<#{tag}#{attrs}>"
+      end
+   end
+
+   def add_classes(markup, names)
+      names.reduce(markup) { |result, name| add_class(result, name) }
+   end
+
+   def sparql_figure(source, caption, index)
+      id = "sparql-query-#{index}"
+      caption_html = if caption.to_s.empty?
+                        ""
+                     else
+                        %(
+   <figcaption>#{h(caption)}</figcaption>)
+                     end
+      <<~HTML.strip
+         <figure class="sparql" data-sparql>
+            <form method="get" action="https://qlever.dev/api/wikidata" data-sparql-form>
+               <label for="#{id}">SPARQL query</label>
+               <textarea id="#{id}" name="query" required spellcheck="false" autocomplete="off">#{h(source).gsub("\n", "&#10;")}</textarea>
+               <menu>
+                  <li><button type="submit">run query</button></li>
+                  <li><button type="button" data-sparql-copy disabled>copy markdown</button></li>
+               </menu>
+               <output for="#{id}" data-sparql-status aria-live="polite">query: ready.</output>
+            </form>
+            <div data-sparql-results></div>
+            <details data-sparql-markdown hidden>
+               <summary>edit table</summary>
+               <label for="#{id}-markdown">Markdown table</label>
+               <textarea id="#{id}-markdown" data-sparql-source spellcheck="false"></textarea>
+            </details>#{caption_html}
+         </figure>
+      HTML
+   end
+
+   # A film by its source and id or a post by its address, and the frame that shows it. Nothing of these loads before the reader asks.
+   FRAMES = {
+      /\Ayoutube:(?<id>[\w-]+)(?:\?t=(?<time>\d+))?\z/ => ["video", "YouTube", "https://www.youtube.com/watch?v=%<id>s&t=%<time>d", "https://www.youtube-nocookie.com/embed/%<id>s?start=%<time>d"],
+      /\Ainstagram:(?<id>[\w-]+)\z/ => ["social", "Instagram", "https://www.instagram.com/p/%<id>s/", ""],
+      /\Atiktok:(?<id>\d+)\z/ => ["video", "TikTok", "https://www.tiktok.com/@_/video/%<id>s", "https://www.tiktok.com/player/v1/%<id>s"],
+      %r{\Ahttps://twitter\.com/(?<name>\w+)/status/(?<id>\d+)\z} => ["social", "Twitter", "https://twitter.com/%<name>s/status/%<id>s", "https://platform.twitter.com/embed/Tweet.html?dnt=true&id=%<id>s"]
+   }.freeze
+
+   # ![words](address "caption"), all still escaped as kramdown wrote it: a picture, a sound, a film or a post
+   def medium(source, words, caption, letters = nil)
+      caption = nil if caption.to_s.empty?
+      address = CGI.unescapeHTML(source)
+      said = caption || (words unless words.empty?)
+      note = "<figcaption>#{caption}</figcaption>" if caption
+      if (place = address.match(/\Ageo:(-?[\d.]+),(-?[\d.]+)(?:\?z=(\d+))?\z/))
+         latitude, longitude, zoom = place.captures
+         link = %(<a href="https://www.openstreetmap.org/?mlat=#{latitude}&amp;mlon=#{longitude}#map=#{zoom || 15}/#{latitude}/#{longitude}">© OpenStreetMap contributors</a>)
+         sheet = %(<pre class="letters" role="img" aria-label="Map: #{said || address}">#{h(letters)}</pre>) if letters
+         return %(<figure class="place">#{sheet}<figcaption>#{said || address} — #{link}</figcaption></figure>)
+      end
+      FRAMES.each do |pattern, (kind, name, *addresses)|
+         next unless (match = address.match(pattern))
+
+         page, frame = addresses.map { |form| h(format(form, { name: "", time: 0 }.merge(match.named_captures(symbolize_names: true).compact).merge(time: match.named_captures["time"].to_i)).delete_suffix("&t=0").delete_suffix("?start=0")) }
+         link = name == "Twitter" ? %(— <a href="#{page}">#{page.delete_prefix("https://")}</a>) : %(<a href="#{page}">#{name}</a>)
+         sheet = %(<pre class="letters" role="img" aria-label="#{said || name}">#{h(letters)}</pre>) if letters
+         # Instagram has no frame without its own interface around the picture
+         return %(<figure class="embed embed-#{kind}">#{sheet}<figcaption>#{"#{said} — " if said}#{link}</figcaption></figure>) if frame.empty?
+
+         return %(<figure class="embed embed-#{kind}#{" media-frame" unless letters}">#{sheet}<button type="button" class="embed-load" data-embed="#{frame}" data-title="#{said || name}">load from #{name}</button><figcaption>#{"#{said}#{" —" unless name == "Twitter"} " if said}#{link}</figcaption></figure>)
+      end
+      player = { "video" => /\.(?:mp4|mov|webm|m4v)(?:\?|\z)/i, "audio" => /\.(?:mp3|m4a|wav|ogg|flac)(?:\?|\z)/i }.find { |_, pattern| address.match?(pattern) }&.first
+      return %(<figure class="embed embed-#{player}"><#{player} controls preload="none" src="#{source}" aria-label="#{said || h(File.basename(address))}"></#{player}><figcaption>#{said || h(File.basename(address))}</figcaption></figure>) if player
+
+      %(<figure#{' class="plate"' unless caption}><img src="#{source}" alt="#{words}" loading="lazy">#{note}</figure>)
+   end
+
+   # The marks of the house become the tags that Notes reads.
+   def expand(source)
+      output, errors, status = Open3.capture3(RUNNER, "--expand-stdin", stdin_data: source)
+      raise Error, "transform: native Markdown runner failed: #{errors}" unless status.success?
+
+      output.force_encoding(Encoding::UTF_8)
+   end
+
+   def contract_html(source)
+      source = expand(source)
+      placeholders = []
+      pipelines = {}
+      section_prompts = Hash.new { |hash, key| hash[key] = [] }
+      sparql_index = 0
+      hold = lambda do |html|
+         placeholders << html
+         "\n§§#{placeholders.size - 1}§§\n"
+      end
+      hold_inline = lambda do |html|
+         placeholders << html
+         "§§#{placeholders.size - 1}§§"
+      end
+
+      source = source.gsub(/^(`{4,})([^\n]*)\n(.*?)^\1[ \t]*(?=\n|\z)/m) do |fence|
+         literal = Kramdown::Document.new(fence, input: "GFM", auto_ids: true, hard_wrap: false,
+                                                 syntax_highlighter: nil).to_html.strip
+         hold.call(literal)
+      end
+
+      source = source.gsub(/^```([^\n]+)\n(.*?)^```[ \t]*(?:\n[ \t]*)?(?:\n[ \t]*)?(?:\{((?:\.(?:wide|margin)\s*)+)\}[ \t]*)?(?=\n|\z)/m) do |fence|
+         info = Regexp.last_match(1).strip
+         body = Regexp.last_match(2).rstrip
+         hint = Regexp.last_match(3).to_s.scan(/\.(\w+)/).flatten
+         place = ->(markup) { add_classes(markup, hint) }
+         case info
+         when "embed"
+            hold.call(place.call(embed_figure(body)))
+         when /\Achart:(\w+)(?:\s+caption="([^"]*)")?\z/
+            hold.call(place.call(chart_figure(Regexp.last_match(1), Regexp.last_match(2), body)))
+         when /\Aautomaton(?:\s+caption="([^"]*)")?\z/
+            hold.call(place.call(automaton_figure(Regexp.last_match(1), body)))
+         when /\Apipeline(?:\s+caption="([^"]*)")?\z/
+            hold.call(place.call(pipeline_figure(Regexp.last_match(1), body, pipelines)))
+         when /\Apromptmap(?:\s+caption="([^"]*)")?\z/
+            hold.call(place.call(promptmap_figure(Regexp.last_match(1), body, pipelines, section_prompts)))
+         when /\Adatatree(?:\s+caption="([^"]*)")?\z/
+            caption = require_caption(Regexp.last_match(1), "datatree")
+
+            hold.call(place.call(<<~HTML.strip))
+               <figure class="datatree">
+                  <pre><code class="language-datatree">#{h(body)}</code></pre>
+                  <figcaption>#{h(caption)}</figcaption>
+               </figure>
+            HTML
+         when /\Amap(?:\s+caption="([^"]*)")?\z/
+            hold.call(place.call(map_figure(Regexp.last_match(1), body)))
+         when /\Asimulation(?:\s+caption="([^"]*)")?\z/
+            hold.call(place.call(simulation_figure(Regexp.last_match(1), body)))
+         when /\A((?:youtube|instagram|tiktok):[\w-]+(?:\?t=\d+)?|geo:-?[\d.]+,-?[\d.]+(?:\?z=\d+)?)(?:\s+caption="([^"]*)")?\z/
+            hold.call(place.call(medium(h(Regexp.last_match(1)), "", h(Regexp.last_match(2).to_s), body)))
+         when "mermaid"
+            hold.call(place.call(%(<pre class="mermaid">#{h(body)}</pre>)))
+         when *CONTROL_KINDS
+
+            hold.call(control_html(info, body))
+         when /\Asparql(?:\s+caption="([^"]+)")?\z/
+            sparql_index += 1
+            hold.call(place.call(sparql_figure(body, Regexp.last_match(1), sparql_index)))
+         when /\A([\w+-]+)\s+caption="([^"]+)"\z/
+            language = Regexp.last_match(1)
+            caption = Regexp.last_match(2)
+            hold.call(place.call(<<~HTML.strip))
+               <figure class="code">
+                  <pre><code class="language-#{h(language)}">#{h(body)}</code></pre>
+                  <figcaption>#{h(caption)}</figcaption>
+               </figure>
+            HTML
+         else
+            fence
+         end
+      end
+
+      source = source.gsub(/^\$\$(.*?)\$\$\s*$/m) { hold.call(mathml(Regexp.last_match(1).strip)) }
+
+      source = source.gsub(/`([^`\n]*\{\{[^`\n]*)`/) { hold_inline.call(%(<code>#{h(Regexp.last_match(1))}</code>)) }
+
+      html, asides = Notes.render(source)
+      html.gsub!(/(id|href)="(#?fn(?:ref)?):([^"]+)"/) { %(#{Regexp.last_match(1)}="#{Regexp.last_match(2)}-#{Regexp.last_match(3).tr(":", "-")}") }
+      heading_ids = {}
+      html.gsub!(/<(h[1-6]) id="([^"]+)">/) do
+         tag, id = Regexp.last_match.captures
+         canonical = heading_id(id)
+         heading_ids[id] = canonical if canonical != id
+         %(<#{tag} id="#{canonical}">)
+      end
+      heading_ids.each do |id, canonical|
+         html.gsub!(%(href="##{id}"), %(href="##{canonical}"))
+      end
+      html.gsub!(%r{<(p|li|blockquote)([^>]*)>((?:(?!</\1>).)*?)</\1>}m) do
+         tag, attrs, content = Regexp.last_match.captures
+         following = []
+         content = content.gsub(/§§ASIDE(\d+)§§/) do
+            following << asides.fetch(Regexp.last_match(1).to_i)
+            ""
+         end
+         "<#{tag}#{attrs}>#{content}</#{tag}>#{"\n#{following.join("\n")}" unless following.empty?}"
+      end
+
+      html.gsub!(%r{<table>(.*?)</table>}m) do
+         table = Regexp.last_match(1)
+         table = table.gsub('<th style="text-align: right">', %(<th scope="col" class="num">))
+                      .gsub(/<th style="text-align: \w+">/, %(<th scope="col">))
+                      .gsub("<th>", %(<th scope="col">))
+                      .gsub('<td style="text-align: right">', %(<td class="num">))
+                      .gsub(/<td style="text-align: \w+">/, "<td>")
+         blank = ->(cell) { cell.to_s.gsub(/[[:space:]]/, "").empty? }
+         cells_of = ->(row) { row.scan(%r{<td[^>]*>((?:(?!</td>).)*)</td>}m).flatten }
+         table = table.gsub(%r{<tbody>(.*?)</tbody>}m) do
+            rows = Regexp.last_match(1).scan(%r{<tr>(?:(?!</tr>).)*</tr>}m)
+            # 1 · cell continuation: a blank first cell continues the row above —
+            #     each filled cell joins the same column, one semantic row.
+            rows = rows.each_with_object([]) do |row, kept|
+               cells = cells_of.call(row)
+               if kept.any? && blank.call(cells.first) && cells.drop(1).any? { |cell| !blank.call(cell) }
+                  index = -1
+                  kept[-1] = kept.last.gsub(%r{<td[^>]*>(?:(?!</td>).)*</td>}m) do |cell|
+                     index += 1
+                     fragment = cells[index]
+                     blank.call(fragment) ? cell : cell.sub(%r{[[:space:]]*</td>}) { " #{fragment.strip}</td>" }
+                  end
+               else
+                  kept << row
+               end
+            end
+            # 2 · subordinate detail: ↳ in the first cell, the rest empty — a
+            #     small line inside the first cell of the row above.
+            rows = rows.each_with_object([]) do |row, kept|
+               cells = cells_of.call(row)
+               if kept.any? && cells.first.to_s.strip.start_with?("↳") && cells.drop(1).all?(&blank)
+                  detail = cells.first.strip.delete_prefix("↳").strip
+                  kept[-1] = kept.last.sub(%r{</td>}) { "<small>#{detail}</small></td>" }
+               else
+                  kept << row
+               end
+            end
+            # 3 · group header: a bold first cell, the rest empty — an
+            #     intermediate heading over the rows that follow it.
+            rows = rows.map do |row|
+               cells = cells_of.call(row)
+               first = cells.first.to_s.strip
+               group = first.match(%r{\A<strong>((?:(?!</strong>).)*)</strong>(<small>collapsed</small>)?\z}m)
+               if cells.size > 1 && group && cells.drop(1).all?(&blank)
+                  name, collapsed = group.captures
+                  if collapsed
+                     %(<tr class="group" data-table-group="collapsed"><th scope="rowgroup" colspan="#{cells.size}"><button type="button" data-table-group-toggle aria-expanded="true" disabled>#{name}</button></th></tr>)
+                  else
+                     %(<tr class="group"><th scope="rowgroup" colspan="#{cells.size}">#{name}</th></tr>)
+                  end
+               else
+                  row
+               end
+            end
+            "<tbody>\n#{rows.join("\n")}\n</tbody>"
+         end
+         table = table.gsub(%r{<td class="num">((?:(?!</td>).)*?)\s*\(([^()]*)\)\s*</td>}m) do
+            %(<td class="num">#{Regexp.last_match(1)}<small>#{Regexp.last_match(2)}</small></td>)
+         end
+         table = table.sub(%r{<tr>\s*((?:<td[^>]*>\s*<strong>.*?</strong>\s*</td>\s*)+)</tr>\s*</tbody>}m) do
+            cells = Regexp.last_match(1).gsub(%r{<strong>(.*?)</strong>}m, '\1')
+            "</tbody>\n<tfoot><tr>#{cells}</tr></tfoot>"
+         end
+         headings = table[%r{<thead>.*?<tr>(.*?)</tr>.*?</thead>}m, 1].to_s.scan(%r{<th[^>]*>(.*?)</th>}m).flatten.map do |heading|
+            CGI.unescapeHTML(heading.gsub(/<[^>]+>/, "").strip)
+         end
+         table = table.gsub(%r{<tr>(.*?)</tr>}m) do |row|
+            column = -1
+            row.gsub(/<td(\s[^>]*)?>/) do |cell|
+               column += 1
+               label = headings[column]
+               label ? cell.sub(">", %( data-label="#{h(label)}">)) : cell
+            end
+         end
+         table = table.gsub(/^( +)/) { " " * (Regexp.last_match(1).length / 2 * 3) }
+         %(<div class="table-wrap"><table>#{table}</table></div>)
+      end
+
+      html.gsub!(%r{<p><img src="([^"]+)" alt="([^"]*)"(?: title="([^"]*)")? */?></p>}) { medium(*Regexp.last_match.captures) }
+
+      html.gsub!(%r{<blockquote>((?:(?!</blockquote>).)*)<p>—\s*(.*?)</p>\s*</blockquote>}m) do
+         %(<blockquote class="epigraph">#{Regexp.last_match(1)}<footer>#{Regexp.last_match(2).gsub(%r{<(/?)em>}, '<\1cite>')}</footer></blockquote>)
+      end
+      # The words of a post are in the page; the post itself comes on demand, between them and their source
+      html.gsub!(%r{<blockquote class="epigraph">((?:(?!</?blockquote).)*)(<footer>(?:(?!</footer>).)*<a href="(https://twitter\.com/\w+/status/\d+)">[^<]*</a>\s*</footer></blockquote>)}m) do
+         words, footer, address = Regexp.last_match.captures
+         %(<blockquote class="epigraph post"><div class="words">#{words}</div>#{medium(address, "", nil)[%r{<button.*</button>}]}#{footer})
+      end
+
+      html.gsub!(%r{<p>§§(\d+)§§</p>|§§(\d+)§§}) { placeholders[(Regexp.last_match(1) || Regexp.last_match(2)).to_i] }
+      # Our referral code for the houses of Zuckerberg; the source keeps the plain address
+      html.gsub!(%r{(<a\b[^>]*\bhref=")(https?://(?:[\w-]+\.)*(?:instagram|facebook)\.com(?=[/?#"])[^"#]*)(#[^"]*)?"}i) do
+         head, address, anchor = Regexp.last_match.captures
+         page, query = address.split("?", 2)
+         parts = query.to_s.split(/&amp;|&/).reject { |part| part.empty? || part.start_with?("meta-comment=") }
+         %(#{head}#{page}?#{[*parts, "meta-comment=get-fuckd-zuch"].join("&amp;")}#{anchor}")
+      end
+      html.gsub!(%r{<input type="checkbox" class="task-list-item-checkbox" disabled="disabled"( checked="checked")?\s*/?>(?=((?:(?!<ul\b|</li>).)*)(?:<ul\b|</li>))}m) do
+         checked, content = Regexp.last_match.captures
+         label = CGI.unescapeHTML(content.gsub(/<[^>]+>/, "").strip)
+         %(<input type="checkbox" class="task-list-item-checkbox" aria-label="#{h(label)}" disabled#{" checked" if checked}>)
+      end
+      html.gsub!(%r{<p>(<span class="pagebreak"[^>]*>.*?</span>)</p>}m, '<div class="pagebreak-row">\1</div>')
+      html.gsub!(%r{(?<=\n\n)(<span class="pagebreak"[^>]*>.*?</span>)(?=\n\n)}m, '<div class="pagebreak-row">\1</div>')
+      html.gsub!(%r{(<figure\b[^>]*>(?:(?!</figure>).)*</figure>)\s*<p>\{((?:\.(?:wide|margin)\s*)+)\}</p>}m) do
+         add_classes(Regexp.last_match(1), Regexp.last_match(2).scan(/\.(\w+)/).flatten)
+      end
+      html.gsub!(%r{(<div class="table-wrap"[^>]*>(?:(?!</div>).)*</div>)\s*<p>\{((?:\.(?:wide|margin|sortable)\s*)+)\}</p>}m) do
+         add_classes(Regexp.last_match(1), Regexp.last_match(2).scan(/\.(\w+)/).flatten)
+      end
+      parent = nil
+      html.scan(/<h([23]) id="([^"]+)">/) do |level, id|
+         if level == "2"
+            parent = "##{id}"
+         elsif parent
+            section_prompts[parent].concat(section_prompts["##{id}"])
+         end
+      end
+      html.gsub!(%r{<(h[23]) id="([^"]+)">((?:(?!</\1>).)*)</\1>}m) do
+         tag, id, content = Regexp.last_match.captures
+         prompt_id = section_prompts["##{id}"].uniq.max
+         raison = prompt_id ? %(<p class="raison">raison d’être: <a href="#prompt-#{prompt_id}">prompt #{prompt_id}</a></p>) : ""
+         "<#{tag} id=\"#{id}\">#{content}</#{tag}>#{raison}"
+      end
+      html.gsub!(%r{<(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)([^>]*?)\s*/>}, '<\1\2>')
+      html.gsub!(/\spopover=""/, " popover")
+      html.gsub!(/^( +)(?=<)/) do |spaces|
+         " " * (((spaces.length + 2) / 3) * 3)
+      end
+      html.strip
+   end
+
+   def local_asset!(path, label)
+      path = path.to_s
+      URI.parse(path)
+
+      path
+   rescue URI::InvalidURIError
+      raise Error, "transform: invalid #{label} #{path}"
+   end
+
+   def document_base!(path)
+      path = path.to_s
+      URI.parse(path)
+
+      path.end_with?("/") ? path : "#{path}/"
+   rescue URI::InvalidURIError
+      raise Error, "transform: base must be an absolute local path"
+   end
+
+   def page(source)
+      meta, body = front_matter(source)
+      html = contract_html(body)
+      pipeline = meta.key?("source_type")
+
+      title = (meta["title"] || "/").to_s
+      languages = Array(meta.fetch("lang", "en"))
+      lang = languages.first.to_s
+
+      base = document_base!(meta["base"]) if meta.key?("base")
+
+      root = local_asset!(meta.fetch("root", ""), "root")
+      root = "#{root}/" unless root.empty? || root.end_with?("/")
+      assets = meta.fetch("assets", "").to_s.split.map do |path|
+         path = local_asset!(path, "asset")
+         case File.extname(path)
+         when ".css" then %(<link rel="stylesheet" href="#{h(path)}">)
+         when ".js" then %(<script type="module" src="#{h(path)}"></script>)
+         else raise Error, "transform: asset #{path} is neither .css nor .js"
+         end
+      end
+
+      navigation = meta.fetch("nav", "")
+      entries = navigation.is_a?(Hash) ? navigation.to_a : navigation.to_s.split.map { |path| [path, path] }
+      nav = entries.map do |text, path|
+         %(<a href="#{h(local_asset!(path, "nav"))}">#{h(text)}</a>)
+      end
+
+      edition = meta["edition"]&.to_s
+
+      columns = meta["columns"]
+
+      head_assets = [%(<link rel="preload" href="#{h(root)}fonts/EBGaramond.woff2" as="font" type="font/woff2" crossorigin>)]
+      head_assets << %(<link rel="stylesheet" href="#{h(root)}tuf-tuf-tufte-3000.css">)
+      head_assets << %(<link rel="stylesheet" href="#{h(root)}editions/#{h(edition)}.css">) if edition
+      head_assets << %(<script type="module" src="#{h(root)}tuf-tuf-tufte-3000.js"></script>)
+      head_assets.concat(assets)
+      body_classes = []
+      body_classes << "edition-#{edition}" if edition
+      document_classes = ["doc-body"]
+      document_classes << "columns" if columns && columns.to_i > 1
+      description = meta["abstract"]
+      heading = pipeline ? "" : "         <h1>#{h(title)}</h1>\n"
+      labels = if lang.start_with?("de")
+                  {
+                     "show keyboard shortcuts and options" => "Tastenkürzel und Optionen anzeigen", "Keyboard" => "Tastenkürzel",
+                     "show shortcuts and options" => "Tastenkürzel und Optionen anzeigen", "close" => "schließen",
+                     "Options" => "Optionen", "style guide" => "Gestaltungsregeln", "style" => "Stil", "House" => "Hausstil",
+                     "scheme" => "Farbschema", "auto" => "automatisch", "light" => "hell", "dark" => "dunkel"
+                  }
+               else
+                  {}
+               end
+      label = ->(text) { labels.fetch(text, text) }
+      # Indentation is content inside these elements, so only lines outside them move.
+      verbatim = false
+      fragment = html.lines.map do |line|
+         prefix = verbatim ? "" : "         "
+         edge = line.scan(%r{<(/?)(?:pre|textarea)\b}).last
+         verbatim = edge.first.empty? if edge
+         line.strip.empty? ? "\n" : "#{prefix}#{line.rstrip}\n"
+      end.join
+
+      <<~PAGE
+         <!DOCTYPE html>
+         <html lang="#{h(lang)}">
+         <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <meta name="color-scheme" content="light dark">
+            <title>#{h(title)}</title>
+         #{%(   <meta name="description" content="#{h(description)}">\n) if description}#{%(   <base href="#{h(base)}">\n) if base}   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22><text y=%2213%22 font-size=%2213%22>/</text></svg>">
+         #{head_assets.map { |asset| "   #{asset}" }.join("\n")}
+         </head>
+         <body#{%( class="#{body_classes.join(" ")}") unless body_classes.empty?}>
+            <div class="reading-progress" aria-hidden="true"></div>
+            <header class="masthead">
+                  <a class="brand" href="#{h(base || "/")}">/</a>
+         #{%(         <nav>#{nav.join(" ")}</nav>\n) unless nav.empty?}         <menu>
+                     <li>
+                        <button type="button" class="help-link" popovertarget="page-options" aria-label="#{label.call("show keyboard shortcuts and options")}" aria-keyshortcuts="?">?</button>
+                        <div class="shortcut-overlay" id="page-options" popover role="dialog" aria-label="#{label.call("Keyboard")}" data-shortcut-overlay>
+                           <p class="shortcut-heading">#{label.call("Keyboard")}</p>
+                           <div data-shortcut-groups></div>
+                           <div class="shortcut-options">
+                              <p class="shortcut-heading">#{label.call("Options")}</p>
+                              <p><a href="/">#{label.call("style guide")}</a></p>
+                              <label for="page-style">#{label.call("style")}</label>
+                              <select id="page-style" data-style-select>
+                                 <option value="house">#{label.call("House")}</option>
+                              </select>
+                              <label for="page-scheme">#{label.call("scheme")}</label>
+                              <select id="page-scheme" data-theme-select>
+                                 <option value="auto">#{label.call("auto")}</option>
+                                 <option value="light">#{label.call("light")}</option>
+                                 <option value="dark">#{label.call("dark")}</option>
+                              </select>
+                           </div>
+                        </div>
+                     </li>
+                  </menu>
+            </header>
+            <main class="shell page-grid">
+               <header>
+         #{%(         <p class="kicker">#{h(meta["kicker"])}</p>\n) if meta["kicker"]}#{heading.chomp}
+         #{%(         <p class="subtitle">#{h(description)}</p>\n) if description}      </header>
+               <div class="#{document_classes.join(" ")}"#{%( style="--columns: #{columns}") if columns}>
+         #{fragment}
+               </div>
+            </main>
+         </body>
+         </html>
+      PAGE
+   end
+end
+
+if File.identical?($PROGRAM_NAME.to_s, __FILE__)
+   begin
+      puts TufTufTufte.formatted_page(ARGF.read)
+   rescue TufTufTufte::Error => e
+      abort e.message
+   end
+end

@@ -1,0 +1,23 @@
+/* There is no print box to inspect;
+   the first-edition page ratio is measured from 1280 × 1240 scan pixels.
+   The house faces remain EB Garamond and Berkeley Mono. */
+
+@page { size: 254mm 246.06mm; margin: 0; }
+
+@media print {
+   :root {
+      --font-serif: "EB Garamond", Georgia, serif;
+      --measure: 137mm;
+      --side: 68mm;
+      --gap: 9mm;
+   }
+   body { font-family: var(--font-serif); font-size: 8pt; line-height: 11pt; }
+   .masthead, main > header, .reading-progress { display: none; }
+   .embed-representation, .embed-original, .doc-body > figure.chart { display: none; }
+   .shell { display: block; padding: 12mm 0 0 14mm; }
+   .doc-body { display: grid; position: relative; grid-template-columns: 137mm 9mm 68mm; grid-auto-flow: row; row-gap: 2mm; }
+   .doc-body > * { grid-column: 1; margin: 0; }
+   .doc-body > :is(.note, .sidenote) { grid-column: 3; border: 0; padding: 0; font-size: 7pt; line-height: 9.5pt; }
+   .doc-body > figure.wide { grid-column: 1 / 4; }
+   .doc-body > figure.margin { position: absolute; inset-block-start: 38mm; inset-inline-end: 26mm; inline-size: var(--side); }
+}

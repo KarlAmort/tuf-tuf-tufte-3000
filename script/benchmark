@@ -1,0 +1,63 @@
+#!/usr/bin/env node
+// Measure the Markdown checker and fixer in words per second (wc -w): the native binary by its number of jobs, and the WebAssembly
+// of obsidian/checker.js on one thread. The corpus is four copies of this repository's Markdown, in a temporary directory.
+//
+//    script/benchmark
+//
+// One warm-up and three runs each, the process start included for the native binary. Nothing is cached between runs. Every fixer run
+// gets a fresh copy, except "again", which finds nothing left to correct.
+const { execFileSync, spawnSync } = require("node:child_process");
+const { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } = require("node:fs");
+const { availableParallelism, cpus, homedir, loadavg, tmpdir } = require("node:os");
+const { join } = require("node:path");
+
+const root = join(__dirname, "..");
+const native = join(process.env.XDG_DATA_HOME || join(homedir(), ".local/share"), "house-markdown/markdown");
+if (!existsSync(native)) throw new Error(`${native} is missing; run script/markdown-install`);
+const directory = mkdtempSync(join(tmpdir(), "tuf-benchmark-"));
+const source = join(directory, "source"), work = join(directory, "work");
+
+const run = (...args) => {
+   const { status, stderr, error } = spawnSync(native, [...args, "--scope", "owned", work], { encoding: "utf8", maxBuffer: 1 << 28 });
+   if (error || ![0, 1].includes(status)) throw error ?? new Error(stderr);
+};
+const seconds = async (action, before = () => {}) => {
+   const times = [];
+   for (let round = 0; round < 4; round++) {
+      before();
+      const start = performance.now();
+      await action();
+      times.push((performance.now() - start) / 1000);
+   }
+   return times.slice(1).sort((a, b) => a - b);
+};
+const fresh = () => { rmSync(work, { recursive: true, force: true }); cpSync(source, work, { recursive: true }); };
+
+(async () => {
+   const names = execFileSync("git", ["ls-files", "-z", "*.md"], { cwd: root, encoding: "utf8" }).split("\0").filter(name => name && existsSync(join(root, name)));
+   mkdirSync(source);
+   for (let copy = 1; copy <= 4; copy++) for (const name of names) writeFileSync(join(source, `${copy}-${name.replaceAll("/", "-")}`), readFileSync(join(root, name)));
+   const texts = readdirSync(source).map(name => readFileSync(join(source, name), "utf8"));
+   const words = Number(execFileSync("wc", ["-w"], { input: texts.join("\n"), encoding: "utf8" }));
+   const row = (label, [best, median]) => console.log(`${label.padEnd(28)}${best.toFixed(2).padStart(7)} s${String(Math.round(words / best / 1000)).padStart(7)}k${String(Math.round(words / median / 1000)).padStart(9)}k`);
+
+   console.log(`${cpus()[0].model}, ${availableParallelism()} cores, load ${loadavg()[0].toFixed(1)}; Node ${process.version}\n${execFileSync(native, ["--version"], { encoding: "utf8" })}${words} words in ${texts.length} files\n`);
+   console.log(`${"".padEnd(28)}     best  words/s   median`);
+   const usual = Math.min(8, availableParallelism());
+   for (const jobs of [...new Set([1, usual, 40])]) {
+      const label = `${jobs} ${jobs === 1 ? "job" : "jobs"}${jobs === usual ? " (default)" : ""}`;
+      row(`check, ${label}`, await seconds(() => run("--check", "--jobs", jobs), fresh));
+      row(`fix, ${label}`, await seconds(() => run("--fix", "--jobs", jobs), fresh));
+      if (jobs === usual) row("fix again", await seconds(() => run("--fix", "--jobs", jobs)));
+   }
+
+   const bundle = join(directory, "checker.mjs");
+   execFileSync(join(root, "node_modules/.bin/esbuild"), [join(root, "obsidian/checker.js"), "--bundle", "--format=esm", "--platform=browser", "--target=es2022", `--outfile=${bundle}`], { stdio: "pipe" });
+   const start = performance.now();
+   const { check, fix } = await import(bundle);
+   await check("", "empty.md");
+   const ready = performance.now() - start;
+   row("check, WebAssembly", await seconds(async () => { for (const text of texts) await check(text, "note.md"); }));
+   row("fix, WebAssembly", await seconds(async () => { for (const text of texts) await fix(text, "note.md"); }));
+   console.log(`\nWebAssembly is ready after ${Math.round(ready)} ms`);
+})().catch(error => { console.error(error.message); process.exitCode = 1; }).finally(() => rmSync(directory, { recursive: true, force: true }));
