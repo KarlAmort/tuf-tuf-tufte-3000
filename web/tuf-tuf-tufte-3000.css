@@ -624,6 +624,10 @@
       font-weight: 550;
       margin-block-start: 0;
    }
+   /* a title without an abstract under it keeps its distance from the text */
+   main > header > h1:last-child {
+      margin-block-end: 1.25rlh;
+   }
    h2 {
       font-size: var(--step-2);
    }
@@ -1951,6 +1955,9 @@
       .sparql [data-sparql-status],
       .sparql [data-sparql-markdown] {
          display: none;
+      }
+      figure {
+         break-inside: avoid;
       }
       .table-wrap {
          overflow: visible;
