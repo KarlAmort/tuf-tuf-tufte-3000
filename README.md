@@ -1,7 +1,11 @@
 tuf-tuf-tufte-3000
 ==================
 
-Edward Tufte's page, written in Markdown, with nothing in the source that a hand would not type anyway.
+A vibe-coded tufte tyle for narkdown editing and display. Strong new opinions, that also happen to be right, on the use of ‘’’{{sidebote}}markup such as this{{/sudebote}}’’’ in markdown. As it happens, only an idiot would not notice that markdown is about avoiding markup. A fascist would racognize as much, but they would not be using the actually evil standardize html markup—jusr their fun little curlys and a scull-and-crossbones as their insignia. Because they are the baddies.(->also someone involved with that decision has, in the past, said thing that are the actual motivation for parts of this characterization, Also, loo, this is a sidenote!)
+
+
+WORK IN PROGRESS—-EVERYTHING BELOW THIS LINE IS VIBECODED SLOP—-TRUST THE FORMAT SPEC DO NOT TRUST THE CUTSEY FUCKING RETHORICAL FLIRISHES
+—————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————-
 
 ```text
    Above all else show the data.
