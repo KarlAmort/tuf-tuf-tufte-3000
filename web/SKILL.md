@@ -10,6 +10,7 @@ description: The style guide for everything with a user interface. Load before c
 - An action belongs in the control it concerns, such as subtitles in the captions menu of the player, not in a form beside it.
 - `/` focuses search and is the prompt of every search field: it stands at its beginning, in place of any other placeholder. `?` lists every key the page reacts to.
 - Use the components, tokens and native controls of the [contract](CONTRACT.md), and one shared component where two views do the same.
+- Look at every state it can be in: empty, loading, filled, invalid, failed, narrow, by keyboard alone.
 - When a view is changed, hold all of its text against these rules, not only what is new.
 
 # Shared formatting
